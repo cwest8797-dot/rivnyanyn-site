@@ -282,9 +282,9 @@ for (const p of posts) {
 <aside class="side">
   ${ctaCard().replace('card half cta', 'card stack cta').replace('Тривоги, ДТП і графіки — першими в Telegram', 'Новини Рівного першими')}
   <div class="ad">Рекламний банер<br>300×300</div>
-  <div class="card feed"><h2 class="h" style="font-size:18px">Останні новини</h2>
+  ${posts.length > 1 ? `<div class="card feed"><h2 class="h" style="font-size:18px">Останні новини</h2>
     ${posts.filter((x) => x !== p).slice(0, 5).map((x) => `<a href="${x.url}"><time>${esc(timeLabel(x.date))}</time><span>${esc(x.title)}</span></a>`).join('')}
-  </div>
+  </div>` : ''}
 </aside>
 </div></main>`;
   write(`news/${p.slug}/index.html`, layout({
