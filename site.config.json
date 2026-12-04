@@ -1,0 +1,20 @@
+{
+  "name": "Рівнянин",
+  "tagline": "Новини Рівного та області",
+  "url": "https://rivnyanyn.pages.dev",
+  "language": "uk",
+  "timezone": "Europe/Kyiv",
+  "telegramChannel": "https://t.me/rivnyanyn",
+  "telegramBot": "https://t.me/rivnyanyn_bot",
+  "adsContact": "https://t.me/rivnyanyn_ads",
+  "homepageLimit": 30,
+  "rubricLimit": 100,
+  "rubrics": {
+    "tryvogy": "Тривоги",
+    "dtp": "ДТП",
+    "vidkliuchennia": "Відключення",
+    "misto": "Місто",
+    "podii": "Події",
+    "ukraina": "Україна"
+  }
+}

@@ -1,0 +1,338 @@
+// Генератор сайту «Рівнянин». Без залежностей: потрібен лише Node.js 18+.
+// Запуск: node build.mjs  →  готовий сайт у папці dist/
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = path.dirname(new URL(import.meta.url).pathname);
+const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'site.config.json'), 'utf8'));
+const OUT = path.join(ROOT, 'dist');
+const SITE = cfg.url.replace(/\/$/, '');
+const NOW = new Date();
+
+// ---------- утиліти ----------
+const esc = (s = '') => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const fmt = (opts) => new Intl.DateTimeFormat('uk-UA', { timeZone: cfg.timezone, ...opts });
+const fTime = fmt({ hour: '2-digit', minute: '2-digit' });
+const fDay = fmt({ day: 'numeric', month: 'long' });
+const fDayShort = fmt({ day: '2-digit', month: '2-digit' });
+const fToday = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
+const dayKey = (d) => fmt({ year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const timeLabel = (d) => (dayKey(d) === dayKey(NOW) ? fTime.format(d) : fDayShort.format(d));
+const fullDate = (d) => `${fDay.format(d)}, ${fTime.format(d)}`;
+const write = (rel, content) => {
+  const file = path.join(OUT, rel);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, content);
+};
+const readJson = (rel, fallback) => {
+  try { return JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8')); } catch { return fallback; }
+};
+const safeUrl = (u = '') => (/^(https?:\/\/|\/)/.test(u) ? u : '');
+
+// ---------- front matter + markdown ----------
+function parseFile(raw) {
+  const m = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+  if (!m) return null;
+  const data = {};
+  for (const line of m[1].split(/\r?\n/)) {
+    const kv = line.match(/^([A-Za-z_]+):\s*(.*)$/);
+    if (!kv) continue;
+    let v = kv[2].trim();
+    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1).replace(/\\"/g, '"');
+    else if (v === 'true' || v === 'false') v = v === 'true';
+    data[kv[1]] = v;
+  }
+  return { data, body: m[2] };
+}
+
+function inline(s) {
+  let h = esc(s);
+  h = h.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, u) => {
+    const url = safeUrl(u.replace(/&amp;/g, '&'));
+    return url ? `<a href="${esc(url)}" rel="noopener" target="_blank">${t}</a>` : t;
+  });
+  h = h.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  return h;
+}
+
+function markdown(md) {
+  return md.trim().split(/\r?\n\s*\r?\n/).map((block) => {
+    const b = block.trim();
+    if (!b) return '';
+    if (b.startsWith('## ')) return `<h2>${inline(b.slice(3))}</h2>`;
+    if (/^[-*] /.test(b)) return `<ul>${b.split(/\r?\n/).map((l) => `<li>${inline(l.replace(/^[-*] /, ''))}</li>`).join('')}</ul>`;
+    return `<p>${b.split(/\r?\n/).map(inline).join('<br>')}</p>`;
+  }).join('\n');
+}
+
+// ---------- новини ----------
+const newsDir = path.join(ROOT, 'content/news');
+const posts = [];
+for (const file of fs.readdirSync(newsDir).filter((f) => f.endsWith('.md'))) {
+  const parsed = parseFile(fs.readFileSync(path.join(newsDir, file), 'utf8'));
+  const slug = file.replace(/\.md$/, '');
+  const warn = (msg) => console.warn(`ПРОПУЩЕНО ${file}: ${msg}`);
+  if (!parsed) { warn('немає блоку --- на початку'); continue; }
+  const d = parsed.data;
+  if (d.draft === true) continue;
+  if (!/^[a-z0-9-]+$/.test(slug)) { warn('ім\'я файлу має бути латиницею: малі літери, цифри, дефіс'); continue; }
+  if (!d.title) { warn('немає title'); continue; }
+  const date = new Date(d.date);
+  if (isNaN(date)) { warn('неправильна date'); continue; }
+  if (!cfg.rubrics[d.rubric]) { warn(`невідома rubric "${d.rubric}"`); continue; }
+  posts.push({
+    slug, date, title: d.title, rubric: d.rubric, lead: d.lead || '',
+    image: safeUrl(d.image), imageAlt: d.imageAlt || d.title,
+    source: d.source || '', sourceUrl: safeUrl(d.sourceUrl), author: d.author || 'Редакція',
+    important: d.important === true, html: markdown(parsed.body),
+    url: `/news/${slug}/`,
+  });
+}
+posts.sort((a, b) => b.date - a.date);
+
+const status = readJson('data/status.json', null);
+const outages = readJson('data/outages.json', null);
+
+// ---------- шаблон ----------
+function layout({ title, description, canonical, current = '', body, og = {}, jsonld = '' }) {
+  const fullTitle = title ? `${title} — ${cfg.name}` : `${cfg.name} — ${cfg.tagline}`;
+  const ogImage = og.image ? (og.image.startsWith('http') ? og.image : SITE + og.image) : `${SITE}/img/og-default.jpg`;
+  const nav = Object.entries(cfg.rubrics).map(([k, v]) =>
+    `<a href="/rubryka/${k}/"${current === k ? ' aria-current="page"' : ''}>${esc(v)}</a>`).join('');
+  return `<!doctype html>
+<html lang="${cfg.language}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(fullTitle)}</title>
+<meta name="description" content="${esc(description || cfg.tagline)}">
+<link rel="canonical" href="${SITE}${canonical}">
+<meta property="og:site_name" content="${esc(cfg.name)}">
+<meta property="og:type" content="${og.type || 'website'}">
+<meta property="og:title" content="${esc(title || cfg.name)}">
+<meta property="og:description" content="${esc(description || cfg.tagline)}">
+<meta property="og:url" content="${SITE}${canonical}">
+<meta property="og:image" content="${esc(ogImage)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="max-image-preview:large">
+<link rel="icon" href="/img/logo-128.png">
+<link rel="apple-touch-icon" href="/img/logo-512.png">
+<link rel="alternate" type="application/rss+xml" title="${esc(cfg.name)}" href="/rss.xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:ital,wght@1,800;1,900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+${jsonld}
+</head>
+<body>
+<header class="site-header"><div class="wrap">
+  <a class="logo" href="/"><img src="/img/logo-128.png" alt="" width="52" height="52"><span>${esc(cfg.name)}</span></a>
+  <span class="today">${esc(cap(fToday.format(NOW)))}</span>
+  <nav class="nav" aria-label="Рубрики"><a href="/"${current === 'home' ? ' aria-current="page"' : ''}>Головне</a>${nav}</nav>
+  <a class="btn" href="${esc(cfg.telegramChannel)}" target="_blank" rel="noopener"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4 3 11l6 2 2 6 3-4 5 4z"/><path d="m9 13 8-6"/></svg>Telegram</a>
+</div></header>
+${alertStrip()}
+${body}
+<footer class="site-footer"><div class="wrap">
+  <div style="flex:1 1 280px">
+    <a class="logo" href="/"><img src="/img/logo-128.png" alt="" width="56" height="56"><span>${esc(cfg.name)}</span></a>
+    <p>${esc(cfg.tagline)}. Бачили щось важливе? <a href="${esc(cfg.telegramBot)}">Надішліть нам</a>.</p>
+  </div>
+  <div class="foot-links">
+    <a href="/reklama/">Реклама на сайті та в каналі</a>
+    <a href="/pro-nas/">Про редакцію</a>
+    <a href="/rss.xml">RSS</a>
+  </div>
+</div></footer>
+</body>
+</html>`;
+}
+
+function alertStrip() {
+  if (!status || !status.text) return '';
+  const t = status.time ? new Date(status.time) : null;
+  const when = t && !isNaN(t) ? ` · ${timeLabel(t)}` : '';
+  return `<div class="alert${status.active ? ' on' : ''}" role="status"><div class="wrap">
+  <b><span class="dot"></span>${esc(status.text)}</b><span>${esc(status.area || '')}${when}</span>
+  <a href="/rubryka/tryvogy/" style="color:#fff;margin-left:auto;font-weight:600;text-decoration:underline">Усі тривоги</a>
+</div></div>`;
+}
+
+const img = (p, cls = '') => p.image
+  ? `<img class="${cls}" src="${esc(p.image)}" alt="${esc(p.imageAlt)}" loading="lazy">` : '';
+
+function tile(p) {
+  return `<article class="tile">
+  ${p.image ? `<a href="${p.url}" tabindex="-1" aria-hidden="true">${img(p)}</a>` : ''}
+  <span class="kicker">${esc(cfg.rubrics[p.rubric])}</span>
+  <h3><a href="${p.url}">${esc(p.title)}</a></h3>
+  <time datetime="${p.date.toISOString()}">${esc(fullDate(p.date))}</time>
+</article>`;
+}
+
+function outageCard() {
+  if (!outages || !outages.date || !Array.isArray(outages.slots)) return '';
+  if (outages.date < dayKey(NOW).split('.').reverse().join('-')) return '';
+  const d = new Date(`${outages.date}T12:00:00`);
+  const slots = outages.slots.map((s) => `<div><b>${esc(s.queues)}</b><br>${esc(s.time)}</div>`).join('');
+  return `<div class="card half">
+  <h2 class="h" style="font-size:20px">Відключення на ${esc(fDay.format(d))}</h2>
+  ${slots ? `<div class="slots">${slots}</div>` : ''}
+  ${outages.note ? `<p class="small">${esc(outages.note)}</p>` : ''}
+  <a class="more" href="/rubryka/vidkliuchennia/">Усі графіки</a>
+</div>`;
+}
+
+const ctaCard = () => `<div class="card half cta">
+  <h2 class="h">Тривоги, ДТП і графіки — першими в Telegram</h2>
+  <p>Підпишіться на канал «${esc(cfg.name)}», щоб дізнаватися про події в місті раніше за всіх.</p>
+  <a class="btn btn-light" style="align-self:flex-start" href="${esc(cfg.telegramChannel)}" target="_blank" rel="noopener">Підписатися</a>
+</div>`;
+
+// ---------- сторінки ----------
+fs.rmSync(OUT, { recursive: true, force: true });
+fs.cpSync(path.join(ROOT, 'public'), OUT, { recursive: true });
+
+// головна
+{
+  const pool = posts.slice(0, cfg.homepageLimit);
+  const hero = pool.find((p) => p.important && p.image) || pool.find((p) => p.image) || pool[0];
+  const feed = pool.slice(0, 8);
+  const rest = pool.filter((p) => p !== hero).slice(0, 12);
+  const body = `<main class="wrap">
+${hero ? `<section class="row">
+  <article class="hero">
+    <a href="${hero.url}" tabindex="-1" aria-hidden="true">${hero.image ? img(hero, 'ph') : '<span class="ph cover"><img src="/img/logo-512.png" alt=""></span>'}</a>
+    <span class="kicker">${esc(cfg.rubrics[hero.rubric])} · ${esc(timeLabel(hero.date))}</span>
+    <h1 class="h"><a href="${hero.url}">${esc(hero.title)}</a></h1>
+    ${hero.lead ? `<p>${esc(hero.lead)}</p>` : ''}
+  </article>
+  <aside class="card feed" aria-label="Стрічка новин">
+    <h2 class="h">Стрічка новин</h2>
+    ${feed.map((p) => `<a href="${p.url}"><time datetime="${p.date.toISOString()}">${esc(timeLabel(p.date))}</time><span${p.important ? ' class="imp"' : ''}>${esc(p.title)}</span></a>`).join('\n    ')}
+    <a class="more" href="/novyny/">Усі новини</a>
+  </aside>
+</section>` : '<p>Новин поки немає.</p>'}
+<section class="row">${outageCard()}${ctaCard()}</section>
+${rest.length ? `<section style="display:flex;flex-direction:column;gap:20px">
+  <h2 class="h section-title">Головне</h2>
+  <div class="grid">${rest.map(tile).join('\n')}</div>
+</section>` : ''}
+<div class="ad"><span>Рекламний банер · 1200×120 · <a href="/reklama/">розмістити рекламу</a></span></div>
+</main>`;
+  write('index.html', layout({ canonical: '/', current: 'home', body }));
+}
+
+// усі новини
+function listPage(items) {
+  return `<div class="list">${items.map((p) => `<a href="${p.url}"><time datetime="${p.date.toISOString()}">${esc(fullDate(p.date))}</time><strong>${esc(p.title)}</strong></a>`).join('')}</div>`;
+}
+write('novyny/index.html', layout({
+  title: 'Усі новини', canonical: '/novyny/',
+  body: `<main class="wrap"><h1 class="h page-title">Усі новини</h1>${listPage(posts.slice(0, 200))}</main>`,
+}));
+
+// рубрики
+for (const [key, name] of Object.entries(cfg.rubrics)) {
+  const items = posts.filter((p) => p.rubric === key).slice(0, cfg.rubricLimit);
+  write(`rubryka/${key}/index.html`, layout({
+    title: `${name} у Рівному`, description: `${name}: останні новини Рівного та області`,
+    canonical: `/rubryka/${key}/`, current: key,
+    body: `<main class="wrap"><h1 class="h page-title">${esc(name)}</h1>${items.length ? `<div class="grid">${items.map(tile).join('\n')}</div>` : '<p>У цій рубриці поки немає новин.</p>'}</main>`,
+  }));
+}
+
+// новини
+for (const p of posts) {
+  const related = posts.filter((x) => x !== p && x.rubric === p.rubric).slice(0, 3);
+  const shareUrl = encodeURIComponent(SITE + p.url);
+  const jsonld = `<script type="application/ld+json">${JSON.stringify({
+    '@context': 'https://schema.org', '@type': 'NewsArticle',
+    headline: p.title, description: p.lead, datePublished: p.date.toISOString(), dateModified: p.date.toISOString(),
+    image: p.image ? [p.image.startsWith('http') ? p.image : SITE + p.image] : [`${SITE}/img/og-default.jpg`],
+    author: { '@type': 'Organization', name: cfg.name },
+    publisher: { '@type': 'Organization', name: cfg.name, logo: { '@type': 'ImageObject', url: `${SITE}/img/logo-512.png` } },
+    mainEntityOfPage: SITE + p.url,
+  }).replace(/</g, '\\u003c')}</script>`;
+  const body = `<main class="wrap"><div class="row">
+<article class="article">
+  <nav class="crumbs" aria-label="Навігація"><a href="/">Головна</a> / <a href="/rubryka/${p.rubric}/">${esc(cfg.rubrics[p.rubric])}</a></nav>
+  <h1 class="h">${esc(p.title)}</h1>
+  <div class="meta">
+    <time datetime="${p.date.toISOString()}">${esc(fullDate(p.date))}</time>
+    ${p.source ? `<span>Джерело: ${p.sourceUrl ? `<a href="${esc(p.sourceUrl)}" rel="noopener" target="_blank" style="color:inherit;text-decoration:underline">${esc(p.source)}</a>` : esc(p.source)}</span>` : ''}
+    <span>${esc(p.author)}</span>
+  </div>
+  ${p.image ? img(p, 'ph') : ''}
+  ${p.lead ? `<p class="lead">${esc(p.lead)}</p>` : ''}
+  <div class="body">${p.html}</div>
+  <div class="card send"><p><b>Бачили ДТП чи подію в місті?</b> Надішліть фото або відео в наш Telegram-бот.</p>
+    <a class="btn" href="${esc(cfg.telegramBot)}" target="_blank" rel="noopener">Надіслати новину</a></div>
+  <div class="share"><span class="small">Поділитися:</span>
+    <a class="btn btn-outline" href="https://t.me/share/url?url=${shareUrl}&text=${encodeURIComponent(p.title)}" target="_blank" rel="noopener">Telegram</a>
+    <a class="btn btn-outline" href="https://www.facebook.com/sharer/sharer.php?u=${shareUrl}" target="_blank" rel="noopener">Facebook</a>
+    <button class="btn btn-outline" type="button" onclick="navigator.clipboard.writeText(location.href).then(()=>{this.textContent='Скопійовано'})">Копіювати посилання</button>
+  </div>
+  ${related.length ? `<section class="related"><h2 class="h">Читайте також</h2>${related.map((r) => `<a href="${r.url}">${esc(r.title)}</a>`).join('')}</section>` : ''}
+</article>
+<aside class="side">
+  ${ctaCard().replace('card half cta', 'card stack cta').replace('Тривоги, ДТП і графіки — першими в Telegram', 'Новини Рівного першими')}
+  <div class="ad">Рекламний банер<br>300×300</div>
+  <div class="card feed"><h2 class="h" style="font-size:18px">Останні новини</h2>
+    ${posts.filter((x) => x !== p).slice(0, 5).map((x) => `<a href="${x.url}"><time>${esc(timeLabel(x.date))}</time><span>${esc(x.title)}</span></a>`).join('')}
+  </div>
+</aside>
+</div></main>`;
+  write(`news/${p.slug}/index.html`, layout({
+    title: p.title, description: p.lead || p.title, canonical: p.url, current: p.rubric,
+    og: { type: 'article', image: p.image }, jsonld, body,
+  }));
+}
+
+// статичні сторінки
+write('reklama/index.html', layout({
+  title: 'Реклама', canonical: '/reklama/',
+  body: `<main class="wrap"><article class="article"><h1 class="h page-title">Реклама в «${esc(cfg.name)}»</h1>
+<div class="body"><p>Розміщуємо рекламу місцевого бізнесу в Telegram-каналі та на сайті.</p>
+<ul><li>Пост у Telegram-каналі (1 година в топі): [ЦІНА]</li><li>Банер на сайті на тиждень: [ЦІНА]</li><li>Пакет «канал + сайт»: [ЦІНА]</li></ul>
+<p>Усі рекламні матеріали позначаємо як рекламу.</p></div>
+<a class="btn" style="align-self:flex-start" href="${esc(cfg.adsContact)}" target="_blank" rel="noopener">Написати менеджеру</a></article></main>`,
+}));
+write('pro-nas/index.html', layout({
+  title: 'Про редакцію', canonical: '/pro-nas/',
+  body: `<main class="wrap"><article class="article"><h1 class="h page-title">Про редакцію</h1>
+<div class="body"><p>«${esc(cfg.name)}» — новини Рівного та області: безпека, події, транспорт, відключення, життя міста.</p>
+<p>Ми перевіряємо інформацію та завжди вказуємо джерело. Помітили помилку? Напишіть нам у <a href="${esc(cfg.telegramBot)}">Telegram-бот</a>.</p>
+<p>Головний редактор: [ІМ'Я]. Контакти: [EMAIL].</p></div></article></main>`,
+}));
+write('404.html', layout({
+  title: 'Сторінку не знайдено', canonical: '/404.html',
+  body: `<main class="wrap"><h1 class="h page-title">Сторінку не знайдено</h1><p><a class="more" href="/">На головну</a></p></main>`,
+}));
+
+// RSS
+const rssItems = posts.slice(0, 50).map((p) => `<item><title>${esc(p.title)}</title><link>${SITE}${p.url}</link><guid>${SITE}${p.url}</guid><pubDate>${p.date.toUTCString()}</pubDate><category>${esc(cfg.rubrics[p.rubric])}</category><description>${esc(p.lead)}</description></item>`).join('\n');
+write('rss.xml', `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>${esc(cfg.name)}</title><link>${SITE}/</link><description>${esc(cfg.tagline)}</description><language>uk</language><lastBuildDate>${NOW.toUTCString()}</lastBuildDate>
+${rssItems}
+</channel></rss>`);
+
+// sitemap
+const staticUrls = ['/', '/novyny/', '/reklama/', '/pro-nas/', ...Object.keys(cfg.rubrics).map((k) => `/rubryka/${k}/`)];
+write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${staticUrls.map((u) => `<url><loc>${SITE}${u}</loc></url>`).join('\n')}
+${posts.map((p) => `<url><loc>${SITE}${p.url}</loc><lastmod>${p.date.toISOString()}</lastmod></url>`).join('\n')}
+</urlset>`);
+
+// Google News sitemap: лише останні 2 доби
+const fresh = posts.filter((p) => NOW - p.date < 48 * 3600 * 1000);
+write('news-sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
+${fresh.map((p) => `<url><loc>${SITE}${p.url}</loc><news:news><news:publication><news:name>${esc(cfg.name)}</news:name><news:language>uk</news:language></news:publication><news:publication_date>${p.date.toISOString()}</news:publication_date><news:title>${esc(p.title)}</news:title></news:news></url>`).join('\n')}
+</urlset>`);
+
+write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\nSitemap: ${SITE}/news-sitemap.xml\n`);
+
+console.log(`Готово: ${posts.length} новин → ${path.relative(process.cwd(), OUT) || 'dist'}/`);
