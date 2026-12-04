@@ -7,6 +7,8 @@ const ROOT = path.dirname(new URL(import.meta.url).pathname);
 const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'site.config.json'), 'utf8'));
 const OUT = path.join(ROOT, 'dist');
 const SITE = cfg.url.replace(/\/$/, '');
+// Якщо сайт живе в підпапці (напр. user.github.io/rivnyanyn-site), усі внутрішні посилання отримують цей префікс.
+const BASE = new URL(SITE).pathname.replace(/\/$/, '');
 const NOW = new Date();
 
 // ---------- утиліти ----------
@@ -23,6 +25,7 @@ const fullDate = (d) => `${fDay.format(d)}, ${fTime.format(d)}`;
 const write = (rel, content) => {
   const file = path.join(OUT, rel);
   fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (BASE && rel.endsWith('.html')) content = content.replace(/(href|src)="\/(?!\/)/g, `$1="${BASE}/`);
   fs.writeFileSync(file, content);
 };
 const readJson = (rel, fallback) => {
