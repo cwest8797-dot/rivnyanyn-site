@@ -98,7 +98,7 @@ const status = readJson('data/status.json', null);
 const outages = readJson('data/outages.json', null);
 
 // ---------- шаблон ----------
-function layout({ title, description, canonical, current = '', body, og = {}, jsonld = '' }) {
+function layout({ title, description, canonical, current = '', body, og = {}, jsonld = '', noindex = false, prev = '', next = '' }) {
   const fullTitle = title ? `${title} — ${cfg.name}` : `${cfg.name} — ${cfg.tagline}`;
   const ogImage = og.image ? (og.image.startsWith('http') ? og.image : SITE + og.image) : `${SITE}/img/og-default.jpg`;
   const nav = Object.entries(cfg.rubrics).map(([k, v]) =>
@@ -118,7 +118,10 @@ function layout({ title, description, canonical, current = '', body, og = {}, js
 <meta property="og:url" content="${SITE}${canonical}">
 <meta property="og:image" content="${esc(ogImage)}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="robots" content="max-image-preview:large">
+<meta name="robots" content="${noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1'}">
+<meta property="og:locale" content="uk_UA">
+${og.published ? `<meta property="article:published_time" content="${og.published}">\n<meta property="article:section" content="${esc(og.section || '')}">` : ''}
+${prev ? `<link rel="prev" href="${SITE}${prev}">` : ''}${next ? `<link rel="next" href="${SITE}${next}">` : ''}
 <link rel="icon" href="/img/logo-128.png">
 <link rel="apple-touch-icon" href="/img/logo-512.png">
 <link rel="alternate" type="application/rss+xml" title="${esc(cfg.name)}" href="/rss.xml">
@@ -162,8 +165,33 @@ function alertStrip() {
 </div></div>`;
 }
 
-const img = (p, cls = '') => p.image
-  ? `<img class="${cls}" src="${esc(p.image)}" alt="${esc(p.imageAlt)}" loading="lazy">` : '';
+const img = (p, cls = '', eager = false) => p.image
+  ? `<img class="${cls}" src="${esc(p.image)}" alt="${esc(p.imageAlt || p.title)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">` : '';
+const ldJson = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
+const ORG = {
+  '@type': 'NewsMediaOrganization', '@id': `${SITE}/#org`, name: cfg.name, url: `${SITE}/`,
+  logo: { '@type': 'ImageObject', url: `${SITE}/img/logo-512.png`, width: 512, height: 512 },
+  sameAs: [cfg.telegramChannel, cfg.threads].filter(Boolean),
+  areaServed: { '@type': 'AdministrativeArea', name: 'Рівненська область' },
+};
+const crumbsLd = (items) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+  itemListElement: items.map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + url })) });
+const PER_PAGE = 40;
+function pager(base, page, pages) {
+  if (pages < 2) return '';
+  const href = (n) => (n === 1 ? base : `${base}page/${n}/`);
+  return `<nav class="pager" aria-label="Сторінки">${page > 1 ? `<a href="${href(page - 1)}">← Новіші</a>` : '<span></span>'}<span>Сторінка ${page} з ${pages}</span>${page < pages ? `<a href="${href(page + 1)}">Старіші →</a>` : '<span></span>'}</nav>`;
+}
+function paginate(items, base, render) {
+  const pages = Math.max(1, Math.ceil(items.length / PER_PAGE));
+  for (let n = 1; n <= pages; n++) {
+    const chunk = items.slice((n - 1) * PER_PAGE, n * PER_PAGE);
+    const href = (k) => (k === 1 ? base : `${base}page/${k}/`);
+    render({ chunk, n, pages, canonical: href(n), file: `${href(n).slice(1)}index.html`,
+      prev: n > 1 ? href(n - 1) : '', next: n < pages ? href(n + 1) : '', nav: pager(base, n, pages) });
+  }
+  return pages;
+}
 
 function tile(p) {
   return `<article class="tile">
@@ -206,7 +234,7 @@ fs.cpSync(path.join(ROOT, 'public'), OUT, { recursive: true });
   const body = `<main class="wrap">
 ${hero ? `<section class="row">
   <article class="hero">
-    <a href="${hero.url}" tabindex="-1" aria-hidden="true">${hero.image ? img(hero, 'ph') : '<span class="ph cover"><img src="/img/logo-512.png" alt=""></span>'}</a>
+    <a href="${hero.url}" tabindex="-1" aria-hidden="true">${hero.image ? img(hero, 'ph', true) : '<span class="ph cover"><img src="/img/logo-512.png" alt=""></span>'}</a>
     <span class="kicker">${esc(cfg.rubrics[hero.rubric])} · ${esc(timeLabel(hero.date))}</span>
     <h1 class="h"><a href="${hero.url}">${esc(hero.title)}</a></h1>
     ${hero.lead ? `<p>${esc(hero.lead)}</p>` : ''}
@@ -224,40 +252,50 @@ ${rest.length ? `<section style="display:flex;flex-direction:column;gap:20px">
 </section>` : ''}
 <div class="ad"><span>Рекламний банер · 1200×120 · <a href="/reklama/">розмістити рекламу</a></span></div>
 </main>`;
-  write('index.html', layout({ canonical: '/', current: 'home', body }));
+  write('index.html', layout({ canonical: '/', current: 'home', body,
+    description: `${cfg.tagline}: тривоги, ДТП, відключення світла, події міста — оперативно щодня.`,
+    jsonld: ldJson({ '@context': 'https://schema.org', '@graph': [ORG,
+      { '@type': 'WebSite', '@id': `${SITE}/#site`, url: `${SITE}/`, name: cfg.name, inLanguage: 'uk', publisher: { '@id': `${SITE}/#org` } }] }) }));
 }
 
 // усі новини
 function listPage(items) {
   return `<div class="list">${items.map((p) => `<a href="${p.url}"><time datetime="${p.date.toISOString()}">${esc(fullDate(p.date))}</time><strong>${esc(p.title)}</strong></a>`).join('')}</div>`;
 }
-write('novyny/index.html', layout({
-  title: 'Усі новини', canonical: '/novyny/',
-  body: `<main class="wrap"><h1 class="h page-title">Усі новини</h1>${listPage(posts.slice(0, 200))}</main>`,
-}));
+const newsPages = paginate(posts, '/novyny/', ({ chunk, n, canonical, file, prev, next, nav }) =>
+  write(file, layout({
+    title: n > 1 ? `Усі новини Рівного — сторінка ${n}` : 'Усі новини Рівного', canonical, prev, next,
+    description: `Стрічка новин Рівного та Рівненської області${n > 1 ? `, сторінка ${n}` : ''}.`,
+    body: `<main class="wrap"><h1 class="h page-title">Усі новини</h1>${listPage(chunk)}${nav}</main>`,
+  })));
 
 // рубрики
+const rubricPages = {};
 for (const [key, name] of Object.entries(cfg.rubrics)) {
-  const items = posts.filter((p) => p.rubric === key).slice(0, cfg.rubricLimit);
-  write(`rubryka/${key}/index.html`, layout({
-    title: `${name} у Рівному`, description: `${name}: останні новини Рівного та області`,
-    canonical: `/rubryka/${key}/`, current: key,
-    body: `<main class="wrap"><h1 class="h page-title">${esc(name)}</h1>${items.length ? `<div class="grid">${items.map(tile).join('\n')}</div>` : '<p>У цій рубриці поки немає новин.</p>'}</main>`,
-  }));
+  const items = posts.filter((p) => p.rubric === key);
+  rubricPages[key] = paginate(items, `/rubryka/${key}/`, ({ chunk, n, canonical, file, prev, next, nav }) =>
+    write(file, layout({
+      title: `${name} у Рівному${n > 1 ? ` — сторінка ${n}` : ''}`,
+      description: `${name}: останні новини Рівного та Рівненської області${n > 1 ? `, сторінка ${n}` : ''}.`,
+      canonical, prev, next, current: key,
+      jsonld: ldJson(crumbsLd([['Головна', '/'], [name, `/rubryka/${key}/`]])),
+      body: `<main class="wrap"><h1 class="h page-title">${esc(name)} у Рівному</h1>${chunk.length ? `<div class="grid">${chunk.map(tile).join('\n')}</div>` : '<p>У цій рубриці поки немає новин.</p>'}${nav}</main>`,
+    })));
 }
 
 // новини
 for (const p of posts) {
   const related = posts.filter((x) => x !== p && x.rubric === p.rubric).slice(0, 3);
   const shareUrl = encodeURIComponent(SITE + p.url);
-  const jsonld = `<script type="application/ld+json">${JSON.stringify({
-    '@context': 'https://schema.org', '@type': 'NewsArticle',
-    headline: p.title, description: p.lead, datePublished: p.date.toISOString(), dateModified: p.date.toISOString(),
+  const jsonld = ldJson({ '@context': 'https://schema.org', '@graph': [{
+    '@type': 'NewsArticle', headline: p.title.slice(0, 110), description: p.lead,
+    datePublished: p.date.toISOString(), dateModified: p.date.toISOString(),
     image: p.image ? [p.image.startsWith('http') ? p.image : SITE + p.image] : [`${SITE}/img/og-default.jpg`],
-    author: { '@type': 'Organization', name: cfg.name },
-    publisher: { '@type': 'Organization', name: cfg.name, logo: { '@type': 'ImageObject', url: `${SITE}/img/logo-512.png` } },
-    mainEntityOfPage: SITE + p.url,
-  }).replace(/</g, '\\u003c')}</script>`;
+    author: { '@type': 'Organization', name: `Редакція «${cfg.name}»`, url: `${SITE}/pro-nas/` },
+    publisher: { '@id': `${SITE}/#org` }, articleSection: cfg.rubrics[p.rubric], inLanguage: 'uk',
+    isAccessibleForFree: true, mainEntityOfPage: SITE + p.url,
+    contentLocation: { '@type': 'Place', name: 'Рівне, Рівненська область' },
+  }, ORG, crumbsLd([['Головна', '/'], [cfg.rubrics[p.rubric], `/rubryka/${p.rubric}/`], [p.title, p.url]])] });
   const body = `<main class="wrap"><div class="row">
 <article class="article">
   <nav class="crumbs" aria-label="Навігація"><a href="/">Головна</a> / <a href="/rubryka/${p.rubric}/">${esc(cfg.rubrics[p.rubric])}</a></nav>
@@ -267,7 +305,7 @@ for (const p of posts) {
     ${p.source ? `<span>Джерело: ${p.sourceUrl ? `<a href="${esc(p.sourceUrl)}" rel="noopener" target="_blank" style="color:inherit;text-decoration:underline">${esc(p.source)}</a>` : esc(p.source)}</span>` : ''}
     <span>${esc(p.author)}</span>
   </div>
-  ${p.image ? img(p, 'ph') : ''}
+  ${p.image ? img(p, 'ph', true) : ''}
   ${p.lead ? `<p class="lead">${esc(p.lead)}</p>` : ''}
   <div class="body">${p.html}</div>
   <div class="card send"><p><b>Бачили ДТП чи подію в місті?</b> Надішліть фото або відео в наш Telegram-бот.</p>
@@ -289,7 +327,7 @@ for (const p of posts) {
 </div></main>`;
   write(`news/${p.slug}/index.html`, layout({
     title: p.title, description: p.lead || p.title, canonical: p.url, current: p.rubric,
-    og: { type: 'article', image: p.image }, jsonld, body,
+    og: { type: 'article', image: p.image, published: p.date.toISOString(), section: cfg.rubrics[p.rubric] }, jsonld, body,
   }));
 }
 
@@ -310,7 +348,7 @@ write('pro-nas/index.html', layout({
 <p>Головний редактор: [ІМ'Я]. Контакти: [EMAIL].</p></div></article></main>`,
 }));
 write('404.html', layout({
-  title: 'Сторінку не знайдено', canonical: '/404.html',
+  title: 'Сторінку не знайдено', canonical: '/404.html', noindex: true,
   body: `<main class="wrap"><h1 class="h page-title">Сторінку не знайдено</h1><p><a class="more" href="/">На головну</a></p></main>`,
 }));
 
@@ -322,10 +360,12 @@ ${rssItems}
 </channel></rss>`);
 
 // sitemap
-const staticUrls = ['/', '/novyny/', '/reklama/', '/pro-nas/', ...Object.keys(cfg.rubrics).map((k) => `/rubryka/${k}/`)];
+const pageUrls = (base, n) => Array.from({ length: n }, (_, i) => (i ? `${base}page/${i + 1}/` : base));
+const staticUrls = ['/', ...pageUrls('/novyny/', newsPages), '/reklama/', '/pro-nas/',
+  ...Object.keys(cfg.rubrics).flatMap((k) => pageUrls(`/rubryka/${k}/`, rubricPages[k]))];
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${staticUrls.map((u) => `<url><loc>${SITE}${u}</loc></url>`).join('\n')}
+${staticUrls.map((u) => `<url><loc>${SITE}${u}</loc>${posts[0] && !u.includes('page/') && u !== '/reklama/' && u !== '/pro-nas/' ? `<lastmod>${posts[0].date.toISOString()}</lastmod>` : ''}</url>`).join('\n')}
 ${posts.map((p) => `<url><loc>${SITE}${p.url}</loc><lastmod>${p.date.toISOString()}</lastmod></url>`).join('\n')}
 </urlset>`);
 

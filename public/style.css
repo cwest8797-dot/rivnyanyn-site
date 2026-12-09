@@ -123,3 +123,6 @@ main.wrap{padding-top:32px;padding-bottom:48px;display:flex;flex-direction:colum
   .list time{width:80px}
 }
 .stack{display:flex;flex-direction:column;gap:14px}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:28px 0 8px;font-weight:600}
+.pager a{color:#E30613;text-decoration:none}
+.pager a:hover{text-decoration:underline}
