@@ -146,7 +146,7 @@ ${body}
 <footer class="site-footer"><div class="wrap">
   <div style="flex:1 1 280px">
     <a class="logo" href="/"><img src="/img/logo-128.png" alt="" width="56" height="56"><span>${esc(cfg.name)}</span></a>
-    <p>${esc(cfg.tagline)}. Бачили щось важливе? <a href="${esc(cfg.telegramBot)}">Надішліть нам</a>.</p>
+    <p>${esc(cfg.tagline)}.${cfg.telegramBot ? ` Бачили щось важливе? <a href="${esc(cfg.telegramBot)}">Надішліть нам</a>.` : ` Читайте нас у <a href="${esc(cfg.telegramChannel)}" target="_blank" rel="noopener">Telegram</a>${cfg.threads ? ` і <a href="${esc(cfg.threads)}" target="_blank" rel="noopener">Threads</a>` : ''}.`}</p>
   </div>
   <div class="foot-links">
     <a href="/reklama/">Реклама на сайті та в каналі</a>
@@ -311,8 +311,9 @@ for (const p of posts) {
   ${p.image ? img(p, 'ph', true) : ''}
   ${p.lead ? `<p class="lead">${esc(p.lead)}</p>` : ''}
   <div class="body">${p.html}</div>
-  <div class="card send"><p><b>Бачили ДТП чи подію в місті?</b> Надішліть фото або відео в наш Telegram-бот.</p>
-    <a class="btn" href="${esc(cfg.telegramBot)}" target="_blank" rel="noopener">Надіслати новину</a></div>
+  ${cfg.telegramBot ? `<div class="card send"><p><b>Бачили ДТП чи подію в місті?</b> Надішліть фото або відео в наш Telegram-бот.</p>
+    <a class="btn" href="${esc(cfg.telegramBot)}" target="_blank" rel="noopener">Надіслати новину</a></div>` : `<div class="card send"><p><b>Новини Рівного першими.</b> Тривоги, ДТП і графіки відключень — у нашому Telegram-каналі.</p>
+    <a class="btn" href="${esc(cfg.telegramChannel)}" target="_blank" rel="noopener">Підписатися</a></div>`}
   <div class="share"><span class="small">Поділитися:</span>
     <a class="btn btn-outline" href="https://t.me/share/url?url=${shareUrl}&text=${encodeURIComponent(p.title)}" target="_blank" rel="noopener">Telegram</a>
     <a class="btn btn-outline" href="https://www.facebook.com/sharer/sharer.php?u=${shareUrl}" target="_blank" rel="noopener">Facebook</a>
@@ -339,16 +340,18 @@ write('reklama/index.html', layout({
   title: 'Реклама', canonical: '/reklama/',
   body: `<main class="wrap"><article class="article"><h1 class="h page-title">Реклама в «${esc(cfg.name)}»</h1>
 <div class="body"><p>Розміщуємо рекламу місцевого бізнесу в Telegram-каналі та на сайті.</p>
-<ul><li>Пост у Telegram-каналі (1 година в топі): [ЦІНА]</li><li>Банер на сайті на тиждень: [ЦІНА]</li><li>Пакет «канал + сайт»: [ЦІНА]</li></ul>
+<ul><li>Пост у Telegram-каналі (1 година в топі)${cfg.adPrices.post ? `: ${esc(cfg.adPrices.post)}` : ''}</li><li>Банер на сайті на тиждень${cfg.adPrices.banner ? `: ${esc(cfg.adPrices.banner)}` : ''}</li><li>Пакет «канал + сайт»${cfg.adPrices.bundle ? `: ${esc(cfg.adPrices.bundle)}` : ''}</li></ul>
+${cfg.adPrices.post || cfg.adPrices.banner || cfg.adPrices.bundle ? '' : '<p>Вартість і вільні дати уточнюйте в менеджера.</p>'}
 <p>Усі рекламні матеріали позначаємо як рекламу.</p></div>
-<a class="btn" style="align-self:flex-start" href="${esc(cfg.adsContact)}" target="_blank" rel="noopener">Написати менеджеру</a></article></main>`,
+${cfg.adsContact || cfg.email ? `<a class="btn" style="align-self:flex-start" href="${esc(cfg.adsContact || 'mailto:' + cfg.email)}" target="_blank" rel="noopener">Написати менеджеру</a>` : ''}</article></main>`,
 }));
 write('pro-nas/index.html', layout({
   title: 'Про редакцію', canonical: '/pro-nas/',
   body: `<main class="wrap"><article class="article"><h1 class="h page-title">Про редакцію</h1>
 <div class="body"><p>«${esc(cfg.name)}» — новини Рівного та області: безпека, події, транспорт, відключення, життя міста.</p>
-<p>Ми перевіряємо інформацію та завжди вказуємо джерело. Помітили помилку? Напишіть нам у <a href="${esc(cfg.telegramBot)}">Telegram-бот</a>.</p>
-<p>Головний редактор: [ІМ'Я]. Контакти: [EMAIL].</p></div></article></main>`,
+<p>Ми пишемо на основі повідомлень офіційних структур — поліції, ДСНС, ОВА, міської ради, обленерго — і місцевих джерел, перевіряємо факти та не публікуємо даних, що можуть допомогти ворогу.${cfg.telegramBot ? ` Помітили помилку? Напишіть нам у <a href="${esc(cfg.telegramBot)}">Telegram-бот</a>.` : ''}</p>
+<p>Ми в соцмережах: <a href="${esc(cfg.telegramChannel)}" target="_blank" rel="noopener">Telegram</a>${cfg.threads ? `, <a href="${esc(cfg.threads)}" target="_blank" rel="noopener">Threads</a>` : ''}.</p>
+${cfg.editor ? `<p>Головний редактор: ${esc(cfg.editor)}.</p>` : ''}${cfg.email ? `<p>Пошта редакції: <a href="mailto:${esc(cfg.email)}">${esc(cfg.email)}</a>.</p>` : ''}</div></article></main>`,
 }));
 write('404.html', layout({
   title: 'Сторінку не знайдено', canonical: '/404.html', noindex: true,

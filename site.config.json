@@ -4,9 +4,9 @@
   "url": "https://rivnyanyn.rv.ua",
   "language": "uk",
   "timezone": "Europe/Kyiv",
-  "telegramChannel": "https://t.me/rivnyanyn",
-  "telegramBot": "https://t.me/rivnyanyn_bot",
-  "adsContact": "https://t.me/rivnyanyn_ads",
+  "telegramChannel": "https://t.me/+oDoXTPtwf6xmY2Vi",
+  "telegramBot": "",
+  "adsContact": "",
   "homepageLimit": 30,
   "rubricLimit": 100,
   "rubrics": {
@@ -17,5 +17,9 @@
     "podii": "Події",
     "ukraina": "Україна"
   },
-  "gtm": "GTM-PXKW82G3"
+  "gtm": "GTM-PXKW82G3",
+  "threads": "https://www.threads.com/@rivnianyn1",
+  "editor": "",
+  "email": "",
+  "adPrices": {}
 }
