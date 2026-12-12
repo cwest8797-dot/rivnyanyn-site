@@ -149,8 +149,7 @@ ${body}
     <p>${esc(cfg.tagline)}.${cfg.telegramBot ? ` Бачили щось важливе? <a href="${esc(cfg.telegramBot)}">Надішліть нам</a>.` : ` Читайте нас у <a href="${esc(cfg.telegramChannel)}" target="_blank" rel="noopener">Telegram</a>${cfg.threads ? ` і <a href="${esc(cfg.threads)}" target="_blank" rel="noopener">Threads</a>` : ''}.`}</p>
   </div>
   <div class="foot-links">
-    <a href="/reklama/">Реклама на сайті та в каналі</a>
-    <a href="/pro-nas/">Про редакцію</a>
+    <a href="/novyny/">Усі новини</a>
     <a href="/rss.xml">RSS</a>
   </div>
 </div></footer>
@@ -253,7 +252,6 @@ ${rest.length ? `<section style="display:flex;flex-direction:column;gap:20px">
   <h2 class="h section-title">Головне</h2>
   <div class="grid">${rest.map(tile).join('\n')}</div>
 </section>` : ''}
-<div class="ad"><span>Рекламний банер · 1200×120 · <a href="/reklama/">розмістити рекламу</a></span></div>
 </main>`;
   write('index.html', layout({ canonical: '/', current: 'home', body,
     description: `${cfg.tagline}: тривоги, ДТП, відключення світла, події міста — оперативно щодня.`,
@@ -294,7 +292,7 @@ for (const p of posts) {
     '@type': 'NewsArticle', headline: p.title.slice(0, 110), description: p.lead,
     datePublished: p.date.toISOString(), dateModified: p.date.toISOString(),
     image: p.image ? [p.image.startsWith('http') ? p.image : SITE + p.image] : [`${SITE}/img/og-default.jpg`],
-    author: { '@type': 'Organization', name: `Редакція «${cfg.name}»`, url: `${SITE}/pro-nas/` },
+    author: { '@type': 'Organization', name: `Редакція «${cfg.name}»`, url: `${SITE}/` },
     publisher: { '@id': `${SITE}/#org` }, articleSection: cfg.rubrics[p.rubric], inLanguage: 'uk',
     isAccessibleForFree: true, mainEntityOfPage: SITE + p.url,
     contentLocation: { '@type': 'Place', name: 'Рівне, Рівненська область' },
@@ -323,7 +321,6 @@ for (const p of posts) {
 </article>
 <aside class="side">
   ${ctaCard().replace('card half cta', 'card stack cta').replace('Тривоги, ДТП і графіки — першими в Telegram', 'Новини Рівного першими')}
-  <div class="ad">Рекламний банер<br>300×300</div>
   ${posts.length > 1 ? `<div class="card feed"><h2 class="h" style="font-size:18px">Останні новини</h2>
     ${posts.filter((x) => x !== p).slice(0, 5).map((x) => `<a href="${x.url}"><time>${esc(timeLabel(x.date))}</time><span>${esc(x.title)}</span></a>`).join('')}
   </div>` : ''}
@@ -336,23 +333,6 @@ for (const p of posts) {
 }
 
 // статичні сторінки
-write('reklama/index.html', layout({
-  title: 'Реклама', canonical: '/reklama/',
-  body: `<main class="wrap"><article class="article"><h1 class="h page-title">Реклама в «${esc(cfg.name)}»</h1>
-<div class="body"><p>Розміщуємо рекламу місцевого бізнесу в Telegram-каналі та на сайті.</p>
-<ul><li>Пост у Telegram-каналі (1 година в топі)${cfg.adPrices.post ? `: ${esc(cfg.adPrices.post)}` : ''}</li><li>Банер на сайті на тиждень${cfg.adPrices.banner ? `: ${esc(cfg.adPrices.banner)}` : ''}</li><li>Пакет «канал + сайт»${cfg.adPrices.bundle ? `: ${esc(cfg.adPrices.bundle)}` : ''}</li></ul>
-${cfg.adPrices.post || cfg.adPrices.banner || cfg.adPrices.bundle ? '' : '<p>Вартість і вільні дати уточнюйте в менеджера.</p>'}
-<p>Усі рекламні матеріали позначаємо як рекламу.</p></div>
-${cfg.adsContact || cfg.email ? `<a class="btn" style="align-self:flex-start" href="${esc(cfg.adsContact || 'mailto:' + cfg.email)}" target="_blank" rel="noopener">Написати менеджеру</a>` : ''}</article></main>`,
-}));
-write('pro-nas/index.html', layout({
-  title: 'Про редакцію', canonical: '/pro-nas/',
-  body: `<main class="wrap"><article class="article"><h1 class="h page-title">Про редакцію</h1>
-<div class="body"><p>«${esc(cfg.name)}» — новини Рівного та області: безпека, події, транспорт, відключення, життя міста.</p>
-<p>Ми пишемо на основі повідомлень офіційних структур — поліції, ДСНС, ОВА, міської ради, обленерго — і місцевих джерел, перевіряємо факти та не публікуємо даних, що можуть допомогти ворогу.${cfg.telegramBot ? ` Помітили помилку? Напишіть нам у <a href="${esc(cfg.telegramBot)}">Telegram-бот</a>.` : ''}</p>
-<p>Ми в соцмережах: <a href="${esc(cfg.telegramChannel)}" target="_blank" rel="noopener">Telegram</a>${cfg.threads ? `, <a href="${esc(cfg.threads)}" target="_blank" rel="noopener">Threads</a>` : ''}.</p>
-${cfg.editor ? `<p>Головний редактор: ${esc(cfg.editor)}.</p>` : ''}${cfg.email ? `<p>Пошта редакції: <a href="mailto:${esc(cfg.email)}">${esc(cfg.email)}</a>.</p>` : ''}</div></article></main>`,
-}));
 write('404.html', layout({
   title: 'Сторінку не знайдено', canonical: '/404.html', noindex: true,
   body: `<main class="wrap"><h1 class="h page-title">Сторінку не знайдено</h1><p><a class="more" href="/">На головну</a></p></main>`,
@@ -367,11 +347,11 @@ ${rssItems}
 
 // sitemap
 const pageUrls = (base, n) => Array.from({ length: n }, (_, i) => (i ? `${base}page/${i + 1}/` : base));
-const staticUrls = ['/', ...pageUrls('/novyny/', newsPages), '/reklama/', '/pro-nas/',
+const staticUrls = ['/', ...pageUrls('/novyny/', newsPages), 
   ...Object.keys(cfg.rubrics).flatMap((k) => pageUrls(`/rubryka/${k}/`, rubricPages[k]))];
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${staticUrls.map((u) => `<url><loc>${SITE}${u}</loc>${posts[0] && !u.includes('page/') && u !== '/reklama/' && u !== '/pro-nas/' ? `<lastmod>${posts[0].date.toISOString()}</lastmod>` : ''}</url>`).join('\n')}
+${staticUrls.map((u) => `<url><loc>${SITE}${u}</loc>${posts[0] && !u.includes('page/') ? `<lastmod>${posts[0].date.toISOString()}</lastmod>` : ''}</url>`).join('\n')}
 ${posts.map((p) => `<url><loc>${SITE}${p.url}</loc><lastmod>${p.date.toISOString()}</lastmod></url>`).join('\n')}
 </urlset>`);
 
