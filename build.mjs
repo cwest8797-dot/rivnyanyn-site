@@ -221,25 +221,35 @@ function outageCard() {
 const OUT_URL = '/grafik-vidkliuchen-svitla/';
 function outagesPage() {
   const todayIso = dayKey(NOW).split('.').reverse().join('-');
-  const actual = outages && outages.date && outages.date >= todayIso;
-  const d = actual ? new Date(`${outages.date}T12:00:00`) : null;
+  const tomorrowIso = dayKey(new Date(NOW.getTime() + 86400000)).split('.').reverse().join('-');
   const order = ['1.1', '1.2', '2.1', '2.2', '3.1', '3.2', '4.1', '4.2', '5.1', '5.2', '6.1', '6.2'];
-  let table = '';
-  if (actual && outages.queues) {
-    table = `<table class="sched"><thead><tr><th>Підчерга</th><th>Без світла</th></tr></thead><tbody>${order.filter((q) => outages.queues[q]).map((q) => {
-      const iv = outages.queues[q] || [];
-      return `<tr><td><b>${q}</b></td><td>${iv.length ? iv.map((x) => esc(String(x).replace('-', '–'))).join('<br>') : '<span class="ok">без відключень</span>'}</td></tr>`;
-    }).join('')}</tbody></table>`;
-  } else if (actual) {
-    table = `<div class="slots">${outages.slots.map((s) => `<div><b>${esc(s.queues)}</b><br>${esc(s.time)}</div>`).join('')}</div>`;
-  }
+  let days = outages && Array.isArray(outages.days) ? outages.days : (outages && outages.date ? [outages] : []);
+  days = days.filter((x) => x && x.date && x.date >= todayIso).sort((x, y) => (x.date < y.date ? -1 : 1));
+  const actual = days.length > 0;
+  const label = (iso) => {
+    const dd = new Date(`${iso}T12:00:00`);
+    const pre = iso === todayIso ? 'Сьогодні, ' : iso === tomorrowIso ? 'Завтра, ' : '';
+    return pre + fDay.format(dd);
+  };
+  const tableFor = (day) => {
+    if (day.queues && Object.keys(day.queues).length) {
+      return `<table class="sched"><thead><tr><th>Підчерга</th><th>Без світла</th></tr></thead><tbody>${order.filter((q) => day.queues[q]).map((q) => {
+        const iv = day.queues[q] || [];
+        return `<tr><td><b>${q}</b></td><td>${iv.length ? iv.map((x) => esc(String(x).replace('-', '–'))).join('<br>') : '<span class="ok">без відключень</span>'}</td></tr>`;
+      }).join('')}</tbody></table>`;
+    }
+    return `<div class="slots">${(day.slots || []).map((x) => `<div><b>${esc(x.queues)}</b><br>${esc(x.time)}</div>`).join('')}</div>`;
+  };
+  const table = days.map((day) => `<h2 class="h" style="font-size:22px;margin-top:20px">${esc(label(day.date))}</h2>${day.note ? `<p class="small">${esc(day.note)}</p>` : ''}${tableFor(day)}`).join('');
+  const d = actual ? new Date(`${days[0].date}T12:00:00`) : null;
+  const outagesNote = '';
   const related = posts.filter((p) => p.rubric === 'vidkliuchennia').slice(0, 8);
-  const bot = cfg.outagesBot ? `<div class="card send"><p><b>Графік вашої підчерги — в Telegram.</b> Бот «Світло Рівне» надішле години відключень для вашої підчерги й нагадає за 30 хвилин до вимкнення.</p>
+  const bot = cfg.outagesBot ? `<div class="card send"><p><b>Графік вашої підчерги — в Telegram.</b> Бот надішле години відключень для вашої підчерги на сьогодні й завтра та нагадає за 30 хвилин до вимкнення.</p>
     <a class="btn" href="${esc(cfg.outagesBot)}" target="_blank" rel="noopener">Підключити бота</a></div>` : '';
   const body = `<main class="wrap"><article class="article">
   <nav class="crumbs" aria-label="Навігація"><a href="/">Головна</a> / <a href="/rubryka/vidkliuchennia/">Відключення</a></nav>
   <h1 class="h page-title">Графік відключень світла у Рівному та області</h1>
-  ${actual ? `<p class="lead">Графік погодинних відключень на <b>${esc(fDay.format(d))}</b> за даними Рівнеобленерго.${outages.note ? ' ' + esc(outages.note) : ''}</p>${table}` : '<p class="lead">Наразі графіки погодинних відключень на Рівненщині не застосовуються. Щойно Рівнеобленерго оголосить нові графіки, вони з’являться на цій сторінці.</p>'}
+  ${actual ? `<p class="lead">Графіки погодинних відключень за даними Рівнеобленерго${days.length > 1 ? ' на сьогодні та завтра' : ''}. Графіки можуть змінюватися протягом доби.</p>${table}` : '<p class="lead">Наразі графіки погодинних відключень на Рівненщині не застосовуються. Щойно Рівнеобленерго оголосить нові графіки, вони з’являться на цій сторінці.</p>'}
   ${bot}
   <div class="body">
     <h2>Як дізнатися свою підчергу</h2>
