@@ -213,8 +213,46 @@ function outageCard() {
   <h2 class="h" style="font-size:20px">Відключення на ${esc(fDay.format(d))}</h2>
   ${slots ? `<div class="slots">${slots}</div>` : ''}
   ${outages.note ? `<p class="small">${esc(outages.note)}</p>` : ''}
-  <a class="more" href="/rubryka/vidkliuchennia/">Усі графіки</a>
+  <a class="more" href="/grafik-vidkliuchen-svitla/">Графік за підчергами</a>
 </div>`;
+}
+
+// сторінка графіків відключень
+const OUT_URL = '/grafik-vidkliuchen-svitla/';
+function outagesPage() {
+  const todayIso = dayKey(NOW).split('.').reverse().join('-');
+  const actual = outages && outages.date && outages.date >= todayIso;
+  const d = actual ? new Date(`${outages.date}T12:00:00`) : null;
+  const order = ['1.1', '1.2', '2.1', '2.2', '3.1', '3.2', '4.1', '4.2', '5.1', '5.2', '6.1', '6.2'];
+  let table = '';
+  if (actual && outages.queues) {
+    table = `<table class="sched"><thead><tr><th>Підчерга</th><th>Без світла</th></tr></thead><tbody>${order.filter((q) => outages.queues[q]).map((q) => {
+      const iv = outages.queues[q] || [];
+      return `<tr><td><b>${q}</b></td><td>${iv.length ? iv.map((x) => esc(String(x).replace('-', '–'))).join('<br>') : '<span class="ok">без відключень</span>'}</td></tr>`;
+    }).join('')}</tbody></table>`;
+  } else if (actual) {
+    table = `<div class="slots">${outages.slots.map((s) => `<div><b>${esc(s.queues)}</b><br>${esc(s.time)}</div>`).join('')}</div>`;
+  }
+  const related = posts.filter((p) => p.rubric === 'vidkliuchennia').slice(0, 8);
+  const bot = cfg.outagesBot ? `<div class="card send"><p><b>Графік вашої підчерги — в Telegram.</b> Бот «Світло Рівне» надішле години відключень для вашої підчерги й нагадає за 30 хвилин до вимкнення.</p>
+    <a class="btn" href="${esc(cfg.outagesBot)}" target="_blank" rel="noopener">Підключити бота</a></div>` : '';
+  const body = `<main class="wrap"><article class="article">
+  <nav class="crumbs" aria-label="Навігація"><a href="/">Головна</a> / <a href="/rubryka/vidkliuchennia/">Відключення</a></nav>
+  <h1 class="h page-title">Графік відключень світла у Рівному та області</h1>
+  ${actual ? `<p class="lead">Графік погодинних відключень на <b>${esc(fDay.format(d))}</b> за даними Рівнеобленерго.${outages.note ? ' ' + esc(outages.note) : ''}</p>${table}` : '<p class="lead">Наразі графіки погодинних відключень на Рівненщині не застосовуються. Щойно Рівнеобленерго оголосить нові графіки, вони з’являться на цій сторінці.</p>'}
+  ${bot}
+  <div class="body">
+    <h2>Як дізнатися свою підчергу</h2>
+    <p>Рівненщина поділена на 12 підчерг — від 1.1 до 6.2. Номер своєї підчерги можна дізнатися на сайті Рівнеобленерго або в кол-центрі обленерго. Графіки встановлюються за командою НЕК «Укренерго» і можуть змінюватися протягом доби.</p>
+  </div>
+  ${related.length ? `<section class="related"><h2 class="h">Новини про відключення</h2>${related.map((r) => `<a href="${r.url}">${esc(r.title)}</a>`).join('')}</section>` : ''}
+</article></main>`;
+  write('grafik-vidkliuchen-svitla/index.html', layout({
+    title: 'Графік відключень світла Рівне сьогодні', canonical: OUT_URL, current: 'vidkliuchennia',
+    description: actual ? `Графік відключень світла у Рівному та Рівненській області на ${fDay.format(d)}: години для кожної підчерги 1.1–6.2.` : 'Графік погодинних відключень світла у Рівному та Рівненській області за підчергами 1.1–6.2.',
+    jsonld: ldJson(crumbsLd([['Головна', '/'], ['Відключення', '/rubryka/vidkliuchennia/'], ['Графік відключень', OUT_URL]])),
+    body,
+  }));
 }
 
 const ctaCard = () => `<div class="card half cta">
@@ -338,6 +376,8 @@ write('404.html', layout({
   body: `<main class="wrap"><h1 class="h page-title">Сторінку не знайдено</h1><p><a class="more" href="/">На головну</a></p></main>`,
 }));
 
+outagesPage();
+
 // RSS
 const rssItems = posts.slice(0, 50).map((p) => `<item><title>${esc(p.title)}</title><link>${SITE}${p.url}</link><guid>${SITE}${p.url}</guid><pubDate>${p.date.toUTCString()}</pubDate><category>${esc(cfg.rubrics[p.rubric])}</category><description>${esc(p.lead)}</description></item>`).join('\n');
 write('rss.xml', `<?xml version="1.0" encoding="UTF-8"?>
@@ -347,7 +387,7 @@ ${rssItems}
 
 // sitemap
 const pageUrls = (base, n) => Array.from({ length: n }, (_, i) => (i ? `${base}page/${i + 1}/` : base));
-const staticUrls = ['/', ...pageUrls('/novyny/', newsPages), 
+const staticUrls = ['/', OUT_URL, ...pageUrls('/novyny/', newsPages), 
   ...Object.keys(cfg.rubrics).flatMap((k) => pageUrls(`/rubryka/${k}/`, rubricPages[k]))];
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
