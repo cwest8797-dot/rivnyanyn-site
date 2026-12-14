@@ -152,6 +152,8 @@ ${body}
   </div>
   <div class="foot-links">
     <a href="/novyny/">Усі новини</a>
+    <a href="/grafik-vidkliuchen-svitla/">Графік відключень</a>
+    <a href="/pohoda-rivne/">Погода в Рівному</a>
     <a href="/rss.xml">RSS</a>
   </div>
 </div></footer>
@@ -209,6 +211,107 @@ function tile(p) {
   <h3><a href="${p.url}">${esc(p.title)}</a></h3>
   <time datetime="${p.date.toISOString()}">${esc(fullDate(p.date))}</time>
 </article>`;
+}
+
+// ---------- погода (MET Norway, дані за ліцензією CC BY 4.0) ----------
+const WX_URL = 'https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=50.62&lon=26.25';
+const WX_PAGE = '/pohoda-rivne/';
+let wxRaw = null;
+if (process.env.WEATHER_FILE) {
+  try { wxRaw = JSON.parse(fs.readFileSync(process.env.WEATHER_FILE, 'utf8')); } catch (e) { wxRaw = null; }
+} else {
+  try {
+    const res = await fetch(WX_URL, { headers: { 'User-Agent': 'rivnyanyn.rv.ua/1.0 https://rivnyanyn.rv.ua' }, signal: AbortSignal.timeout(15000) });
+    if (res.ok) wxRaw = await res.json();
+    else console.warn('Погода: HTTP', res.status);
+  } catch (e) { console.warn('Погода недоступна:', e.message); }
+}
+const WX_SYM = {
+  clearsky: ['☀️', 'ясно'], fair: ['🌤', 'мінлива хмарність'], partlycloudy: ['⛅', 'хмарно з проясненнями'], cloudy: ['☁️', 'хмарно'], fog: ['🌫', 'туман'],
+  lightrain: ['🌦', 'невеликий дощ'], rain: ['🌧', 'дощ'], heavyrain: ['🌧', 'сильний дощ'],
+  lightrainshowers: ['🌦', 'короткочасний дощ'], rainshowers: ['🌧', 'злива'], heavyrainshowers: ['🌧', 'сильна злива'],
+  lightsleet: ['🌨', 'невеликий мокрий сніг'], sleet: ['🌨', 'мокрий сніг'], heavysleet: ['🌨', 'сильний мокрий сніг'],
+  lightsleetshowers: ['🌨', 'мокрий сніг'], sleetshowers: ['🌨', 'мокрий сніг'], heavysleetshowers: ['🌨', 'сильний мокрий сніг'],
+  lightsnow: ['🌨', 'невеликий сніг'], snow: ['❄️', 'сніг'], heavysnow: ['❄️', 'сильний сніг'],
+  lightsnowshowers: ['🌨', 'невеликий сніг'], snowshowers: ['❄️', 'снігопад'], heavysnowshowers: ['❄️', 'сильний снігопад'],
+};
+function wxSym(code) {
+  const c = String(code || '').replace(/_(day|night|polartwilight)$/, '');
+  const thunder = c.endsWith('andthunder');
+  const base = WX_SYM[c.replace('andthunder', '')] || ['🌡', ''];
+  return thunder ? ['⛈', `${base[1]}, гроза`] : base;
+}
+const tC = (v) => { const r = Math.round(v); return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r)}°`; };
+const fHour = fmt({ hour: '2-digit', minute: '2-digit' });
+const fWeekday = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
+const weather = (() => {
+  const ts = wxRaw && wxRaw.properties && Array.isArray(wxRaw.properties.timeseries) ? wxRaw.properties.timeseries : [];
+  if (!ts.length) return null;
+  const pts = ts.map((t) => ({
+    at: new Date(t.time),
+    temp: t.data && t.data.instant && t.data.instant.details ? t.data.instant.details.air_temperature : null,
+    wind: t.data && t.data.instant && t.data.instant.details ? t.data.instant.details.wind_speed : null,
+    sym: (t.data.next_1_hours || t.data.next_6_hours || t.data.next_12_hours || { summary: {} }).summary.symbol_code,
+    sym6: (t.data.next_6_hours || t.data.next_12_hours || t.data.next_1_hours || { summary: {} }).summary.symbol_code,
+    pr1: t.data.next_1_hours && t.data.next_1_hours.details ? t.data.next_1_hours.details.precipitation_amount : null,
+    pr6: t.data.next_6_hours && t.data.next_6_hours.details ? t.data.next_6_hours.details.precipitation_amount : null,
+  })).filter((p) => typeof p.temp === 'number');
+  const cur = pts.find((p) => p.at.getTime() >= NOW.getTime() - 3600 * 1000) || pts[0];
+  const hourly = pts.filter((p) => p.at >= cur.at && p.at.getTime() - cur.at.getTime() <= 24 * 3600 * 1000)
+    .filter((p, i) => i % 3 === 0).slice(0, 8);
+  const byDay = new Map();
+  for (const p of pts) {
+    const k = dayKey(p.at);
+    if (!byDay.has(k)) byDay.set(k, []);
+    byDay.get(k).push(p);
+  }
+  const days = [...byDay.entries()].slice(0, 6).map(([k, list]) => {
+    const temps = list.map((p) => p.temp);
+    const mid = list.find((p) => Number(fmt({ hour: '2-digit', hourCycle: 'h23' }).format(p.at)) >= 11) || list[0];
+    let pr = 0;
+    for (const p of list) pr += p.pr1 != null ? p.pr1 : 0;
+    if (pr === 0) for (const p of list) if (p.pr1 == null && p.pr6 != null) pr += p.pr6;
+    return { key: k, n: list.length, date: list[0].at, min: Math.min(...temps), max: Math.max(...temps), sym: mid.sym6 || mid.sym, pr: Math.round(pr * 10) / 10 };
+  }).filter((d, i) => !(i === 0 && d.n < 6)); // пізно ввечері «сьогодні» вже майже минуло — показуємо з завтра
+  return { cur, hourly, days, updated: wxRaw.properties.meta && wxRaw.properties.meta.updated_at ? new Date(wxRaw.properties.meta.updated_at) : NOW };
+})();
+const wxLbl = (d) => (d.key === dayKey(NOW) ? 'сьогодні' : d.key === dayKey(new Date(NOW.getTime() + 86400000)) ? 'завтра' : fDay.format(d.date));
+const cap1 = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+function weatherCard() {
+  if (!weather) return '';
+  const [ico, txt] = wxSym(weather.cur.sym);
+  const t = weather.days[0]; const z = weather.days[1];
+  return `<div class="card half wx">
+  <h2 class="h" style="font-size:20px">Погода в Рівному</h2>
+  <div class="wx-now"><span class="wx-ico">${ico}</span><span class="wx-t">${tC(weather.cur.temp)}</span><span class="wx-d">${esc(txt)}${weather.cur.wind != null ? `<br><span class="small">вітер ${Math.round(weather.cur.wind)} м/с</span>` : ''}</span></div>
+  <p class="small">${t ? `${cap1(wxLbl(t))} ${tC(t.min)}…${tC(t.max)}` : ''}${z ? ` · ${wxLbl(z)} ${tC(z.min)}…${tC(z.max)}, ${esc(wxSym(z.sym)[1])}` : ''}</p>
+  <a class="more" href="${WX_PAGE}">Прогноз на 5 днів</a>
+</div>`;
+}
+function weatherPage() {
+  if (!weather) return;
+  const [ico, txt] = wxSym(weather.cur.sym);
+  const hours = weather.hourly.map((h) => `<div><b>${esc(fHour.format(h.at))}</b><span class="wx-hi">${wxSym(h.sym)[0]}</span>${tC(h.temp)}</div>`).join('');
+  const todayK = dayKey(NOW); const tomorrowK = dayKey(new Date(NOW.getTime() + 86400000));
+  const dayName = (d) => (d.key === todayK ? 'Сьогодні' : d.key === tomorrowK ? 'Завтра' : '');
+  const days = weather.days.slice(0, 5).map((d) => `<tr><td><b>${dayName(d) || esc(fWeekday.format(d.date))}</b>${dayName(d) ? `<br><span class="small">${esc(fDay.format(d.date))}</span>` : ''}</td><td class="wx-hi">${wxSym(d.sym)[0]}</td><td>${tC(d.min)}…${tC(d.max)}<br><span class="small">${esc(wxSym(d.sym)[1])}${d.pr >= 0.5 ? `, опади ${d.pr} мм` : ''}</span></td></tr>`).join('');
+  const t = weather.days[0]; const z = weather.days[1];
+  const body = `<main class="wrap"><article class="article">
+  <nav class="crumbs" aria-label="Навігація"><a href="/">Головна</a> / Погода</nav>
+  <h1 class="h page-title">Погода в Рівному на сьогодні, завтра і 5 днів</h1>
+  <p class="small">Оновлено: ${esc(fullDate(weather.updated))}</p>
+  <div class="card wx" style="margin:16px 0"><div class="wx-now"><span class="wx-ico">${ico}</span><span class="wx-t">${tC(weather.cur.temp)}</span><span class="wx-d">${esc(txt)}${weather.cur.wind != null ? `<br><span class="small">вітер ${Math.round(weather.cur.wind)} м/с</span>` : ''}</span></div>
+  ${hours ? `<div class="wx-hours">${hours}</div>` : ''}</div>
+  <h2 class="h" style="font-size:22px;margin-top:20px">Прогноз на 5 днів</h2>
+  <table class="sched wx-days"><tbody>${days}</tbody></table>
+  <p class="small">Дані прогнозу: <a href="https://www.met.no/en" target="_blank" rel="noopener">MET Norway</a> (ліцензія CC BY 4.0). Прогноз оновлюється щогодини.</p>
+</article></main>`;
+  write(`${WX_PAGE.replace(/^\/|\/$/g, '')}/index.html`, layout({
+    title: `Погода в Рівному: ${t ? `${wxLbl(t)} ${tC(t.min)}…${tC(t.max)}` : 'прогноз'}${z ? `, ${wxLbl(z)} ${tC(z.min)}…${tC(z.max)}` : ''}`,
+    description: `Прогноз погоди в Рівному на сьогодні, завтра і 5 днів: температура, опади, вітер. Зараз ${tC(weather.cur.temp)}, ${txt}.`,
+    canonical: WX_PAGE, current: '', body,
+    jsonld: ldJson(crumbsLd([['Головна', '/'], ['Погода в Рівному', WX_PAGE]])),
+  }));
 }
 
 function outageCard() {
@@ -322,7 +425,7 @@ ${hero ? `<section class="row">
     <a class="more" href="/novyny/">Усі новини</a>
   </aside>
 </section>` : '<p>Новин поки немає.</p>'}
-<section class="row">${outageCard()}${ctaCard()}</section>
+<section class="row">${outageCard()}${weatherCard()}${ctaCard()}</section>
 ${rest.length ? `<section style="display:flex;flex-direction:column;gap:20px">
   <h2 class="h section-title">Головне</h2>
   <div class="grid">${rest.map(tile).join('\n')}</div>
@@ -432,6 +535,7 @@ write('404.html', layout({
 }));
 
 outagesPage();
+weatherPage();
 
 // RSS
 const rssItems = posts.slice(0, 50).map((p) => `<item><title>${esc(p.title)}</title><link>${SITE}${p.url}</link><guid>${SITE}${p.url}</guid><pubDate>${p.date.toUTCString()}</pubDate><category>${esc(cfg.rubrics[p.rubric])}</category><description>${esc(p.lead)}</description></item>`).join('\n');
@@ -452,7 +556,7 @@ for (const [from, to] of Object.entries(redirects)) {
 
 // sitemap
 const pageUrls = (base, n) => Array.from({ length: n }, (_, i) => (i ? `${base}page/${i + 1}/` : base));
-const staticUrls = ['/', OUT_URL, ...pageUrls('/novyny/', newsPages), 
+const staticUrls = ['/', OUT_URL, ...(weather ? [WX_PAGE] : []), ...pageUrls('/novyny/', newsPages), 
   ...Object.keys(cfg.rubrics).flatMap((k) => pageUrls(`/rubryka/${k}/`, rubricPages[k]))];
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

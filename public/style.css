@@ -135,3 +135,11 @@ main.wrap{padding-top:32px;padding-bottom:48px;display:flex;flex-direction:colum
 figure.photo{margin:0 0 18px}
 figure.photo .ph{margin:0}
 figure.photo figcaption{font-size:13px;color:#6B6B6B;margin-top:6px}
+.wx-now{display:flex;align-items:center;gap:14px}
+.wx-ico{font-size:40px;line-height:1}
+.wx-t{font-family:var(--head);font-style:italic;font-weight:900;font-size:44px;line-height:1}
+.wx-d{font-size:15px}
+.wx-hours{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:8px;margin-top:16px;text-align:center}
+.wx-hours div{display:flex;flex-direction:column;gap:2px;font-size:14px}
+.wx-hi{font-size:22px}
+.wx-days td{vertical-align:middle}
