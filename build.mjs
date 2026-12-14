@@ -339,16 +339,32 @@ const newsPages = paginate(posts, '/novyny/', ({ chunk, n, canonical, file, prev
   })));
 
 // рубрики
+const RUBRIC_H1 = {
+  tryvogy: 'Тривоги та безпека в Рівному й області',
+  dtp: 'ДТП у Рівному та області',
+  vidkliuchennia: 'Відключення світла, води й газу в Рівному',
+  misto: 'Новини Рівного та громад області',
+  podii: 'Події, культура й спорт у Рівному',
+  ukraina: 'Новини України',
+};
+const RUBRIC_DESC = {
+  tryvogy: 'Повітряні тривоги, наслідки атак і безпека в Рівному та Рівненській області',
+  dtp: 'ДТП і транспортні пригоди в Рівному та Рівненській області',
+  vidkliuchennia: 'Відключення світла, води й газу в Рівному та області, графіки й ремонти',
+  misto: 'Життя Рівного та громад області: влада, інфраструктура, соціальні новини',
+  podii: 'Події, свята, культура й спорт у Рівному та Рівненській області',
+  ukraina: 'Головні новини України, важливі для мешканців Рівненщини',
+};
 const rubricPages = {};
 for (const [key, name] of Object.entries(cfg.rubrics)) {
   const items = posts.filter((p) => p.rubric === key);
   rubricPages[key] = paginate(items, `/rubryka/${key}/`, ({ chunk, n, canonical, file, prev, next, nav }) =>
     write(file, layout({
-      title: `${name} у Рівному${n > 1 ? ` — сторінка ${n}` : ''}`,
-      description: `${name}: останні новини Рівного та Рівненської області${n > 1 ? `, сторінка ${n}` : ''}.`,
+      title: `${RUBRIC_H1[key] || name}${n > 1 ? ` — сторінка ${n}` : ''}`,
+      description: `${RUBRIC_DESC[key] || `${name}: останні новини Рівного та Рівненської області`}${n > 1 ? `, сторінка ${n}` : ''}.`,
       canonical, prev, next, current: key,
       jsonld: ldJson(crumbsLd([['Головна', '/'], [name, `/rubryka/${key}/`]])),
-      body: `<main class="wrap"><h1 class="h page-title">${esc(name)} у Рівному</h1>${chunk.length ? `<div class="grid">${chunk.map(tile).join('\n')}</div>` : '<p>У цій рубриці поки немає новин.</p>'}${nav}</main>`,
+      body: `<main class="wrap"><h1 class="h page-title">${esc(RUBRIC_H1[key] || name)}</h1>${chunk.length ? `<div class="grid">${chunk.map(tile).join('\n')}</div>` : '<p>У цій рубриці поки немає новин.</p>'}${nav}</main>`,
     })));
 }
 
