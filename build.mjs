@@ -303,6 +303,17 @@ const weather = WX_CITIES[0].wx;
 const wxLbl = (d) => (d.key === dayKey(NOW) ? 'сьогодні' : d.key === dayKey(new Date(NOW.getTime() + 86400000)) ? 'завтра' : fDay.format(d.date));
 const cap1 = (x) => x.charAt(0).toUpperCase() + x.slice(1);
 const wxNow = (w) => { const [ico, txt] = wxSym(w.cur.sym); return `<div class="wx-now"><span class="wx-ico">${ico}</span><span class="wx-t">${tC(w.cur.temp)}</span><span class="wx-d">${esc(txt)}${w.cur.wind != null ? `<br><span class="small">вітер ${Math.round(w.cur.wind)} м/с</span>` : ''}</span></div>`; };
+// Посилання на прогноз із новин про погоду (місто з заголовка або сторінка області).
+const WX_NEWS = /(?<![а-яіїєґ'’])(погод[аиуі](?![а-яіїєґ])|синоптик|мороз|снігопад|ожеледиц|хуртовин|завірюх|туман|спек[аиуо]|злив[аиу]|гроз[аиу]|похолодан|потеплін|відлиг)/i;
+function wxLink(p) {
+  if (!wxCities.length || !WX_NEWS.test(`${p.title} ${p.lead}`)) return '';
+  const stem = (n) => n.toLowerCase().slice(0, Math.max(4, n.length - 2));
+  const city = wxCities.slice(1).find((c) => p.title.toLowerCase().includes(stem(c.name)));
+  const href = city ? city.url : WX_INDEX;
+  const label = city ? `Прогноз погоди в ${city.loc} на 5 днів` : 'Прогноз погоди в Рівному та містах області на 5 днів';
+  return `<div class="card send"><p><b>${esc(label)}</b> — температура, опади й вітер, оновлюється щогодини.</p>
+    <a class="btn" href="${href}">Дивитися прогноз</a></div>`;
+}
 function weatherCard() {
   if (!weather) return '';
   const t = weather.days[0]; const z = weather.days[1];
@@ -553,6 +564,7 @@ for (const p of posts) {
   ${p.image ? `<figure class="photo">${img(p, 'ph', true)}${p.imageCredit ? `<figcaption>${esc(p.imageCredit)}</figcaption>` : ''}</figure>` : img(p, 'ph', true)}
   ${p.lead ? `<p class="lead">${esc(p.lead)}</p>` : ''}
   <div class="body">${p.html}</div>
+  ${wxLink(p)}
   ${p.rubric === 'vidkliuchennia' ? `<div class="card send"><p><b>Актуальний графік відключень світла в Рівному</b> — години для кожної підчерги на сьогодні й завтра.</p>
     <a class="btn" href="${OUT_URL}">Дивитися графік</a></div>` : ''}
   ${cfg.telegramBot ? `<div class="card send"><p><b>Бачили ДТП чи подію в місті?</b> Надішліть фото або відео в наш Telegram-бот.</p>
