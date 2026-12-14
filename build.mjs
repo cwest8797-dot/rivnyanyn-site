@@ -417,6 +417,16 @@ write('rss.xml', `<?xml version="1.0" encoding="UTF-8"?>
 ${rssItems}
 </channel></rss>`);
 
+// редиректи з видалених дублікатів
+const redirects = readJson('data/redirects.json', {}) || {};
+for (const [from, to] of Object.entries(redirects)) {
+  write(`${from.replace(/^\/|\/$/g, '')}/index.html`, `<!doctype html>
+<html lang="uk"><head><meta charset="utf-8"><title>Перенаправлення — ${esc(cfg.name)}</title>
+<link rel="canonical" href="${SITE}${to}"><meta name="robots" content="noindex, follow">
+<meta http-equiv="refresh" content="0; url=${to}"></head>
+<body><p>Новину перенесено: <a href="${to}">${SITE}${to}</a></p></body></html>`);
+}
+
 // sitemap
 const pageUrls = (base, n) => Array.from({ length: n }, (_, i) => (i ? `${base}page/${i + 1}/` : base));
 const staticUrls = ['/', OUT_URL, ...pageUrls('/novyny/', newsPages), 
