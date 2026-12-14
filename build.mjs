@@ -87,6 +87,8 @@ for (const file of fs.readdirSync(newsDir).filter((f) => f.endsWith('.md'))) {
   posts.push({
     slug, date, title: d.title, rubric: d.rubric, lead: d.lead || '',
     image: safeUrl(d.image), imageAlt: d.imageAlt || d.title,
+    imageCredit: d.imageCredit || (safeUrl(d.image) && d.source ? `Фото: ${d.source}` : ''),
+    cover: safeUrl(d.image) || `/img/rubric/${d.rubric}.jpg`,
     source: d.source || '', sourceUrl: safeUrl(d.sourceUrl), author: d.author || 'Редакція',
     important: d.important === true, html: markdown(parsed.body),
     url: `/news/${slug}/`,
@@ -167,8 +169,13 @@ function alertStrip() {
 </div></div>`;
 }
 
-const img = (p, cls = '', eager = false) => p.image
-  ? `<img class="${cls}" src="${esc(p.image)}" alt="${esc(p.imageAlt || p.title)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">` : '';
+// Справжнє фото або фірмова обкладинка рубрики, якщо фото немає.
+const img = (p, cls = '', eager = false) => {
+  const src = p.image || p.cover;
+  if (!src) return '';
+  const alt = p.image ? (p.imageAlt || p.title) : `${cfg.rubrics[p.rubric]} — ${p.title}`;
+  return `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+};
 const ldJson = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
 const ORG = {
   '@type': 'NewsMediaOrganization', '@id': `${SITE}/#org`, name: cfg.name, url: `${SITE}/`,
@@ -197,7 +204,7 @@ function paginate(items, base, render) {
 
 function tile(p) {
   return `<article class="tile">
-  ${p.image ? `<a href="${p.url}" tabindex="-1" aria-hidden="true">${img(p)}</a>` : ''}
+  <a href="${p.url}" tabindex="-1" aria-hidden="true">${img(p)}</a>
   <span class="kicker">${esc(cfg.rubrics[p.rubric])}</span>
   <h3><a href="${p.url}">${esc(p.title)}</a></h3>
   <time datetime="${p.date.toISOString()}">${esc(fullDate(p.date))}</time>
@@ -375,7 +382,7 @@ for (const p of posts) {
   const jsonld = ldJson({ '@context': 'https://schema.org', '@graph': [{
     '@type': 'NewsArticle', headline: p.title.slice(0, 110), description: p.lead,
     datePublished: p.date.toISOString(), dateModified: p.date.toISOString(),
-    image: p.image ? [p.image.startsWith('http') ? p.image : SITE + p.image] : [`${SITE}/img/og-default.jpg`],
+    image: [p.cover.startsWith('http') ? p.cover : SITE + p.cover],
     author: { '@type': 'Organization', name: `Редакція «${cfg.name}»`, url: `${SITE}/` },
     publisher: { '@id': `${SITE}/#org` }, articleSection: cfg.rubrics[p.rubric], inLanguage: 'uk',
     isAccessibleForFree: true, mainEntityOfPage: SITE + p.url,
@@ -390,7 +397,7 @@ for (const p of posts) {
     ${p.source ? `<span>Джерело: ${p.sourceUrl ? `<a href="${esc(p.sourceUrl)}" rel="noopener" target="_blank" style="color:inherit;text-decoration:underline">${esc(p.source)}</a>` : esc(p.source)}</span>` : ''}
     <span>${esc(p.author)}</span>
   </div>
-  ${p.image ? img(p, 'ph', true) : ''}
+  ${p.image ? `<figure class="photo">${img(p, 'ph', true)}${p.imageCredit ? `<figcaption>${esc(p.imageCredit)}</figcaption>` : ''}</figure>` : img(p, 'ph', true)}
   ${p.lead ? `<p class="lead">${esc(p.lead)}</p>` : ''}
   <div class="body">${p.html}</div>
   ${p.rubric === 'vidkliuchennia' ? `<div class="card send"><p><b>Актуальний графік відключень світла в Рівному</b> — години для кожної підчерги на сьогодні й завтра.</p>
@@ -414,7 +421,7 @@ for (const p of posts) {
 </div></main>`;
   write(`news/${p.slug}/index.html`, layout({
     title: p.title, description: p.lead || p.title, canonical: p.url, current: p.rubric,
-    og: { type: 'article', image: p.image, published: p.date.toISOString(), section: cfg.rubrics[p.rubric] }, jsonld, body,
+    og: { type: 'article', image: p.cover, published: p.date.toISOString(), section: cfg.rubrics[p.rubric] }, jsonld, body,
   }));
 }
 

@@ -132,3 +132,6 @@ main.wrap{padding-top:32px;padding-bottom:48px;display:flex;flex-direction:colum
 .sched .ok{color:#1d7a3a;font-weight:600}
 .faq h3{font-size:17px;margin:18px 0 6px}
 .faq p{margin:0 0 8px}
+figure.photo{margin:0 0 18px}
+figure.photo .ph{margin:0}
+figure.photo figcaption{font-size:13px;color:#6B6B6B;margin-top:6px}
