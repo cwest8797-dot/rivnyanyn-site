@@ -143,3 +143,7 @@ figure.photo figcaption{font-size:13px;color:#6B6B6B;margin-top:6px}
 .wx-hours div{display:flex;flex-direction:column;gap:2px;font-size:14px}
 .wx-hi{font-size:22px}
 .wx-days td{vertical-align:middle}
+.wx-towns{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px}
+.wx-towns a{white-space:nowrap}
+.wx-towns-lg{gap:10px}
+.wx-towns-lg a{background:var(--card);border-radius:10px;padding:8px 12px}

@@ -153,7 +153,7 @@ ${body}
   <div class="foot-links">
     <a href="/novyny/">Усі новини</a>
     <a href="/grafik-vidkliuchen-svitla/">Графік відключень</a>
-    <a href="/pohoda-rivne/">Погода в Рівному</a>
+    <a href="/pohoda/">Погода</a>
     <a href="/rss.xml">RSS</a>
   </div>
 </div></footer>
@@ -214,17 +214,37 @@ function tile(p) {
 }
 
 // ---------- погода (MET Norway, дані за ліцензією CC BY 4.0) ----------
-const WX_URL = 'https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=50.62&lon=26.25';
-const WX_PAGE = '/pohoda-rivne/';
-let wxRaw = null;
-if (process.env.WEATHER_FILE) {
-  try { wxRaw = JSON.parse(fs.readFileSync(process.env.WEATHER_FILE, 'utf8')); } catch (e) { wxRaw = null; }
-} else {
+// loc — місцевий відмінок для заголовків («Погода в Дубні»).
+const WX_CITIES = [
+  { slug: 'rivne', name: 'Рівне', loc: 'Рівному', lat: 50.62, lon: 26.25, url: '/pohoda-rivne/' },
+  { slug: 'dubno', name: 'Дубно', loc: 'Дубні', lat: 50.42, lon: 25.74 },
+  { slug: 'sarny', name: 'Сарни', loc: 'Сарнах', lat: 51.34, lon: 26.60 },
+  { slug: 'varash', name: 'Вараш', loc: 'Вараші', lat: 51.35, lon: 25.85 },
+  { slug: 'kostopil', name: 'Костопіль', loc: 'Костополі', lat: 50.88, lon: 26.45 },
+  { slug: 'zdolbuniv', name: 'Здолбунів', loc: 'Здолбунові', lat: 50.51, lon: 26.25 },
+  { slug: 'ostroh', name: 'Острог', loc: 'Острозі', lat: 50.33, lon: 26.52 },
+  { slug: 'berezne', name: 'Березне', loc: 'Березному', lat: 51.00, lon: 26.75 },
+  { slug: 'korets', name: 'Корець', loc: 'Корці', lat: 50.62, lon: 27.16 },
+  { slug: 'radyvyliv', name: 'Радивилів', loc: 'Радивилові', lat: 50.13, lon: 25.26 },
+  { slug: 'dubrovytsia', name: 'Дубровиця', loc: 'Дубровиці', lat: 51.57, lon: 26.57 },
+  { slug: 'rokytne', name: 'Рокитне', loc: 'Рокитному', lat: 51.28, lon: 27.21 },
+  { slug: 'volodymyrets', name: 'Володимирець', loc: 'Володимирці', lat: 51.42, lon: 26.15 },
+  { slug: 'zarichne', name: 'Зарічне', loc: 'Зарічному', lat: 51.81, lon: 26.13 },
+];
+for (const c of WX_CITIES) if (!c.url) c.url = `/pohoda/${c.slug}/`;
+const WX_INDEX = '/pohoda/';
+const WX_PAGE = WX_CITIES[0].url;
+async function wxFetch(c) {
+  if (process.env.WEATHER_FILE) {
+    try { return JSON.parse(fs.readFileSync(process.env.WEATHER_FILE, 'utf8')); } catch (e) { return null; }
+  }
   try {
-    const res = await fetch(WX_URL, { headers: { 'User-Agent': 'rivnyanyn.rv.ua/1.0 https://rivnyanyn.rv.ua' }, signal: AbortSignal.timeout(15000) });
-    if (res.ok) wxRaw = await res.json();
-    else console.warn('Погода: HTTP', res.status);
-  } catch (e) { console.warn('Погода недоступна:', e.message); }
+    const res = await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${c.lat}&lon=${c.lon}`,
+      { headers: { 'User-Agent': 'rivnyanyn.rv.ua/1.0 https://rivnyanyn.rv.ua' }, signal: AbortSignal.timeout(15000) });
+    if (res.ok) return await res.json();
+    console.warn(`Погода ${c.name}: HTTP ${res.status}`);
+  } catch (e) { console.warn(`Погода ${c.name} недоступна:`, e.message); }
+  return null;
 }
 const WX_SYM = {
   clearsky: ['☀️', 'ясно'], fair: ['🌤', 'мінлива хмарність'], partlycloudy: ['⛅', 'хмарно з проясненнями'], cloudy: ['☁️', 'хмарно'], fog: ['🌫', 'туман'],
@@ -244,8 +264,9 @@ function wxSym(code) {
 const tC = (v) => { const r = Math.round(v); return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r)}°`; };
 const fHour = fmt({ hour: '2-digit', minute: '2-digit' });
 const fWeekday = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
-const weather = (() => {
-  const ts = wxRaw && wxRaw.properties && Array.isArray(wxRaw.properties.timeseries) ? wxRaw.properties.timeseries : [];
+const fH23 = fmt({ hour: '2-digit', hourCycle: 'h23' });
+function wxParse(raw) {
+  const ts = raw && raw.properties && Array.isArray(raw.properties.timeseries) ? raw.properties.timeseries : [];
   if (!ts.length) return null;
   const pts = ts.map((t) => ({
     at: new Date(t.time),
@@ -256,6 +277,7 @@ const weather = (() => {
     pr1: t.data.next_1_hours && t.data.next_1_hours.details ? t.data.next_1_hours.details.precipitation_amount : null,
     pr6: t.data.next_6_hours && t.data.next_6_hours.details ? t.data.next_6_hours.details.precipitation_amount : null,
   })).filter((p) => typeof p.temp === 'number');
+  if (!pts.length) return null;
   const cur = pts.find((p) => p.at.getTime() >= NOW.getTime() - 3600 * 1000) || pts[0];
   const hourly = pts.filter((p) => p.at >= cur.at && p.at.getTime() - cur.at.getTime() <= 24 * 3600 * 1000)
     .filter((p, i) => i % 3 === 0).slice(0, 8);
@@ -265,52 +287,80 @@ const weather = (() => {
     if (!byDay.has(k)) byDay.set(k, []);
     byDay.get(k).push(p);
   }
-  const days = [...byDay.entries()].slice(0, 6).map(([k, list]) => {
+  const days = [...byDay.entries()].slice(0, 7).map(([k, list]) => {
     const temps = list.map((p) => p.temp);
-    const mid = list.find((p) => Number(fmt({ hour: '2-digit', hourCycle: 'h23' }).format(p.at)) >= 11) || list[0];
+    const mid = list.find((p) => Number(fH23.format(p.at)) >= 11) || list[0];
     let pr = 0;
     for (const p of list) pr += p.pr1 != null ? p.pr1 : 0;
     if (pr === 0) for (const p of list) if (p.pr1 == null && p.pr6 != null) pr += p.pr6;
     return { key: k, n: list.length, date: list[0].at, min: Math.min(...temps), max: Math.max(...temps), sym: mid.sym6 || mid.sym, pr: Math.round(pr * 10) / 10 };
   }).filter((d, i) => !(i === 0 && d.n < 6)); // пізно ввечері «сьогодні» вже майже минуло — показуємо з завтра
-  return { cur, hourly, days, updated: wxRaw.properties.meta && wxRaw.properties.meta.updated_at ? new Date(wxRaw.properties.meta.updated_at) : NOW };
-})();
+  return { cur, hourly, days, updated: raw.properties.meta && raw.properties.meta.updated_at ? new Date(raw.properties.meta.updated_at) : NOW };
+}
+for (const c of WX_CITIES) c.wx = wxParse(await wxFetch(c));
+const wxCities = WX_CITIES.filter((c) => c.wx);
+const weather = WX_CITIES[0].wx;
 const wxLbl = (d) => (d.key === dayKey(NOW) ? 'сьогодні' : d.key === dayKey(new Date(NOW.getTime() + 86400000)) ? 'завтра' : fDay.format(d.date));
 const cap1 = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+const wxNow = (w) => { const [ico, txt] = wxSym(w.cur.sym); return `<div class="wx-now"><span class="wx-ico">${ico}</span><span class="wx-t">${tC(w.cur.temp)}</span><span class="wx-d">${esc(txt)}${w.cur.wind != null ? `<br><span class="small">вітер ${Math.round(w.cur.wind)} м/с</span>` : ''}</span></div>`; };
 function weatherCard() {
   if (!weather) return '';
-  const [ico, txt] = wxSym(weather.cur.sym);
   const t = weather.days[0]; const z = weather.days[1];
+  const others = wxCities.slice(1, 7).map((c) => `<a href="${c.url}">${esc(c.name)} <b>${tC(c.wx.cur.temp)}</b></a>`).join('');
   return `<div class="card half wx">
   <h2 class="h" style="font-size:20px">Погода в Рівному</h2>
-  <div class="wx-now"><span class="wx-ico">${ico}</span><span class="wx-t">${tC(weather.cur.temp)}</span><span class="wx-d">${esc(txt)}${weather.cur.wind != null ? `<br><span class="small">вітер ${Math.round(weather.cur.wind)} м/с</span>` : ''}</span></div>
+  ${wxNow(weather)}
   <p class="small">${t ? `${cap1(wxLbl(t))} ${tC(t.min)}…${tC(t.max)}` : ''}${z ? ` · ${wxLbl(z)} ${tC(z.min)}…${tC(z.max)}, ${esc(wxSym(z.sym)[1])}` : ''}</p>
-  <a class="more" href="${WX_PAGE}">Прогноз на 5 днів</a>
+  ${others ? `<div class="wx-towns">${others}</div>` : ''}
+  <a class="more" href="${WX_INDEX}">Погода в містах області</a>
 </div>`;
 }
-function weatherPage() {
-  if (!weather) return;
-  const [ico, txt] = wxSym(weather.cur.sym);
-  const hours = weather.hourly.map((h) => `<div><b>${esc(fHour.format(h.at))}</b><span class="wx-hi">${wxSym(h.sym)[0]}</span>${tC(h.temp)}</div>`).join('');
+const wxTownsNav = (cur) => `<section class="related"><h2 class="h">Погода в інших містах області</h2><div class="wx-towns wx-towns-lg">${wxCities.filter((c) => c !== cur).map((c) => `<a href="${c.url}">${esc(c.name)} <b>${tC(c.wx.cur.temp)}</b> ${wxSym(c.wx.cur.sym)[0]}</a>`).join('')}</div></section>`;
+function weatherCityPage(c) {
+  const w = c.wx;
+  const hours = w.hourly.map((h) => `<div><b>${esc(fHour.format(h.at))}</b><span class="wx-hi">${wxSym(h.sym)[0]}</span>${tC(h.temp)}</div>`).join('');
   const todayK = dayKey(NOW); const tomorrowK = dayKey(new Date(NOW.getTime() + 86400000));
   const dayName = (d) => (d.key === todayK ? 'Сьогодні' : d.key === tomorrowK ? 'Завтра' : '');
-  const days = weather.days.slice(0, 5).map((d) => `<tr><td><b>${dayName(d) || esc(fWeekday.format(d.date))}</b>${dayName(d) ? `<br><span class="small">${esc(fDay.format(d.date))}</span>` : ''}</td><td class="wx-hi">${wxSym(d.sym)[0]}</td><td>${tC(d.min)}…${tC(d.max)}<br><span class="small">${esc(wxSym(d.sym)[1])}${d.pr >= 0.5 ? `, опади ${d.pr} мм` : ''}</span></td></tr>`).join('');
-  const t = weather.days[0]; const z = weather.days[1];
+  const days = w.days.slice(0, 5).map((d) => `<tr><td><b>${dayName(d) || esc(fWeekday.format(d.date))}</b>${dayName(d) ? `<br><span class="small">${esc(fDay.format(d.date))}</span>` : ''}</td><td class="wx-hi">${wxSym(d.sym)[0]}</td><td>${tC(d.min)}…${tC(d.max)}<br><span class="small">${esc(wxSym(d.sym)[1])}${d.pr >= 0.5 ? `, опади ${d.pr} мм` : ''}</span></td></tr>`).join('');
+  const t = w.days[0]; const z = w.days[1];
   const body = `<main class="wrap"><article class="article">
-  <nav class="crumbs" aria-label="Навігація"><a href="/">Головна</a> / Погода</nav>
-  <h1 class="h page-title">Погода в Рівному на сьогодні, завтра і 5 днів</h1>
-  <p class="small">Оновлено: ${esc(fullDate(weather.updated))}</p>
-  <div class="card wx" style="margin:16px 0"><div class="wx-now"><span class="wx-ico">${ico}</span><span class="wx-t">${tC(weather.cur.temp)}</span><span class="wx-d">${esc(txt)}${weather.cur.wind != null ? `<br><span class="small">вітер ${Math.round(weather.cur.wind)} м/с</span>` : ''}</span></div>
+  <nav class="crumbs" aria-label="Навігація"><a href="/">Головна</a> / <a href="${WX_INDEX}">Погода</a></nav>
+  <h1 class="h page-title">Погода в ${esc(c.loc)} на сьогодні, завтра і 5 днів</h1>
+  <p class="small">Оновлено: ${esc(fullDate(w.updated))}</p>
+  <div class="card wx" style="margin:16px 0">${wxNow(w)}
   ${hours ? `<div class="wx-hours">${hours}</div>` : ''}</div>
   <h2 class="h" style="font-size:22px;margin-top:20px">Прогноз на 5 днів</h2>
   <table class="sched wx-days"><tbody>${days}</tbody></table>
   <p class="small">Дані прогнозу: <a href="https://www.met.no/en" target="_blank" rel="noopener">MET Norway</a> (ліцензія CC BY 4.0). Прогноз оновлюється щогодини.</p>
+  ${wxTownsNav(c)}
 </article></main>`;
-  write(`${WX_PAGE.replace(/^\/|\/$/g, '')}/index.html`, layout({
-    title: `Погода в Рівному: ${t ? `${wxLbl(t)} ${tC(t.min)}…${tC(t.max)}` : 'прогноз'}${z ? `, ${wxLbl(z)} ${tC(z.min)}…${tC(z.max)}` : ''}`,
-    description: `Прогноз погоди в Рівному на сьогодні, завтра і 5 днів: температура, опади, вітер. Зараз ${tC(weather.cur.temp)}, ${txt}.`,
-    canonical: WX_PAGE, current: '', body,
-    jsonld: ldJson(crumbsLd([['Головна', '/'], ['Погода в Рівному', WX_PAGE]])),
+  write(`${c.url.replace(/^\/|\/$/g, '')}/index.html`, layout({
+    title: `Погода в ${c.loc}: ${t ? `${wxLbl(t)} ${tC(t.min)}…${tC(t.max)}` : 'прогноз'}${z ? `, ${wxLbl(z)} ${tC(z.min)}…${tC(z.max)}` : ''}`,
+    description: `Прогноз погоди в ${c.loc} (Рівненська область) на сьогодні, завтра і 5 днів: температура, опади, вітер. Зараз ${tC(w.cur.temp)}, ${wxSym(w.cur.sym)[1]}.`,
+    canonical: c.url, current: '', body,
+    jsonld: ldJson(crumbsLd([['Головна', '/'], ['Погода', WX_INDEX], [`Погода в ${c.loc}`, c.url]])),
+  }));
+}
+function weatherPage() {
+  if (!wxCities.length) return;
+  for (const c of wxCities) weatherCityPage(c);
+  const rows = wxCities.map((c) => {
+    const tk = dayKey(new Date(NOW.getTime() + 86400000));
+    const z = c.wx.days.find((x) => x.key === tk) || c.wx.days[0];
+    return `<tr><td><a href="${c.url}"><b>${esc(c.name)}</b></a></td><td class="wx-hi">${wxSym(c.wx.cur.sym)[0]}</td><td><b>${tC(c.wx.cur.temp)}</b><br><span class="small">${esc(wxSym(c.wx.cur.sym)[1])}</span></td><td class="small">${z ? `${esc(cap1(wxLbl(z)))}: ${tC(z.min)}…${tC(z.max)}<br>${esc(wxSym(z.sym)[1])}` : ''}</td></tr>`;
+  }).join('');
+  const body = `<main class="wrap"><article class="article">
+  <nav class="crumbs" aria-label="Навігація"><a href="/">Головна</a> / Погода</nav>
+  <h1 class="h page-title">Погода в Рівненській області</h1>
+  <p class="lead">Погода зараз і прогноз на завтра в Рівному та містах області. Натисніть на місто, щоб побачити прогноз на 5 днів.</p>
+  <table class="sched wx-days"><tbody>${rows}</tbody></table>
+  <p class="small">Оновлено: ${esc(fullDate(wxCities[0].wx.updated))}. Дані прогнозу: <a href="https://www.met.no/en" target="_blank" rel="noopener">MET Norway</a> (ліцензія CC BY 4.0).</p>
+</article></main>`;
+  write(`${WX_INDEX.replace(/^\/|\/$/g, '')}/index.html`, layout({
+    title: 'Погода в Рівненській області: Рівне, Дубно, Сарни, Вараш та інші міста',
+    description: 'Погода зараз і прогноз на 5 днів у Рівному, Дубні, Сарнах, Вараші, Костополі, Здолбунові, Острозі та інших містах Рівненської області.',
+    canonical: WX_INDEX, current: '', body,
+    jsonld: ldJson(crumbsLd([['Головна', '/'], ['Погода', WX_INDEX]])),
   }));
 }
 
@@ -556,7 +606,7 @@ for (const [from, to] of Object.entries(redirects)) {
 
 // sitemap
 const pageUrls = (base, n) => Array.from({ length: n }, (_, i) => (i ? `${base}page/${i + 1}/` : base));
-const staticUrls = ['/', OUT_URL, ...(weather ? [WX_PAGE] : []), ...pageUrls('/novyny/', newsPages), 
+const staticUrls = ['/', OUT_URL, ...(wxCities.length ? [WX_INDEX, ...wxCities.map((c) => c.url)] : []), ...pageUrls('/novyny/', newsPages), 
   ...Object.keys(cfg.rubrics).flatMap((k) => pageUrls(`/rubryka/${k}/`, rubricPages[k]))];
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
