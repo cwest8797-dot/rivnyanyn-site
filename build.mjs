@@ -246,21 +246,41 @@ function outagesPage() {
   const related = posts.filter((p) => p.rubric === 'vidkliuchennia').slice(0, 8);
   const bot = cfg.outagesBot ? `<div class="card send"><p><b>Графік вашої підчерги — в Telegram.</b> Бот надішле години відключень для вашої підчерги на сьогодні й завтра та нагадає за 30 хвилин до вимкнення.</p>
     <a class="btn" href="${esc(cfg.outagesBot)}" target="_blank" rel="noopener">Підключити бота</a></div>` : '';
+  const upd = outages && outages.updated_at ? new Date(outages.updated_at) : null;
+  const updLabel = upd && !isNaN(upd) ? `Оновлено: ${fullDate(upd)}` : '';
+  const FAQ = [
+    ['Як дізнатися свою підчергу відключень у Рівному?',
+      'Номер підчерги (від 1.1 до 6.2) Рівнеобленерго публікує у списках адрес: <a href="https://www.roe.vsei.ua/wp-content/uploads/2026/12/GPV_cherga_misto_Rivne_2.pdf" target="_blank" rel="noopener">черги для міста Рівне</a> та <a href="https://www.roe.vsei.ua/wp-content/uploads/2026/12/GPV_cherga_Rivnenska_oblast.pdf" target="_blank" rel="noopener">черги для Рівненської області</a>. Також підчергу підкажуть в особистому кабінеті споживача або в кол-центрі обленерго за номером (0362) 69-45-55. За словами обленерго, черги не змінюються — змінюються лише години відключень.'],
+    ['Як часто оновлюється графік відключень?',
+      'Рівнеобленерго може змінювати графік кілька разів на добу за командою НЕК «Укренерго». Ця сторінка автоматично перевіряє сайт обленерго кожні пів години й показує актуальні години для всіх підчерг на сьогодні та завтра.'],
+    ['Чи може світло зникнути не за графіком?',
+      'Так. Час вимкнення та увімкнення може відрізнятися від графіка до 1 години в бік збільшення через перемикання черг. Крім того, під час перевантаження мережі можливі аварійні відключення поза графіком.'],
+    ['Що означають підчерги 1.1 і 1.2?',
+      'Споживачі Рівненщини поділені на 6 черг, а кожна черга — на дві підчерги. Підчерги однієї черги часто вимикають одночасно, але години можуть відрізнятися, тому дивіться саме свою підчергу.'],
+    ...(cfg.outagesBot ? [['Як отримувати графік відключень у Telegram?',
+      `Підключіть <a href="${esc(cfg.outagesBot)}" target="_blank" rel="noopener">бот графіків відключень</a> і оберіть свою підчергу. Бот надсилатиме години відключень на сьогодні й завтра, повідомлятиме про зміни графіка та нагадуватиме за 30 хвилин до вимкнення.`]] : []),
+  ];
+  const faqHtml = `<section class="body faq"><h2>Питання та відповіді</h2>${FAQ.map(([q, a]) => `<h3>${esc(q)}</h3><p>${a}</p>`).join('')}</section>`;
   const body = `<main class="wrap"><article class="article">
   <nav class="crumbs" aria-label="Навігація"><a href="/">Головна</a> / <a href="/rubryka/vidkliuchennia/">Відключення</a></nav>
-  <h1 class="h page-title">Графік відключень світла у Рівному та області</h1>
+  <h1 class="h page-title">Графік відключень світла в Рівному та області на сьогодні й завтра</h1>
+  ${updLabel ? `<p class="small">${esc(updLabel)} · за даними Рівнеобленерго</p>` : ''}
   ${actual ? `<p class="lead">Графіки погодинних відключень за даними Рівнеобленерго${days.length > 1 ? ' на сьогодні та завтра' : ''}. Графіки можуть змінюватися протягом доби.</p>${table}<p class="small">⚠️ Фактичний час вимкнення й увімкнення може відрізнятися від графіка — за даними Рівнеобленерго, до 1 години в бік збільшення через перемикання черг. Джерело: <a href="https://www.roe.vsei.ua/disconnections" target="_blank" rel="noopener">сайт Рівнеобленерго</a>.</p>` : '<p class="lead">Наразі графіки погодинних відключень на Рівненщині не застосовуються. Щойно Рівнеобленерго оголосить нові графіки, вони з’являться на цій сторінці.</p>'}
   ${bot}
-  <div class="body">
-    <h2>Як дізнатися свою підчергу</h2>
-    <p>Рівненщина поділена на 12 підчерг — від 1.1 до 6.2. Номер своєї підчерги можна дізнатися на <a href="https://www.roe.vsei.ua/disconnections" target="_blank" rel="noopener">сайті Рівнеобленерго</a> або в кол-центрі обленерго. Графіки встановлюються за командою НЕК «Укренерго» і можуть змінюватися протягом доби.</p>
-  </div>
+  ${faqHtml}
   ${related.length ? `<section class="related"><h2 class="h">Новини про відключення</h2>${related.map((r) => `<a href="${r.url}">${esc(r.title)}</a>`).join('')}</section>` : ''}
 </article></main>`;
   write('grafik-vidkliuchen-svitla/index.html', layout({
-    title: 'Графік відключень світла Рівне сьогодні', canonical: OUT_URL, current: 'vidkliuchennia',
-    description: actual ? `Графік відключень світла у Рівному та Рівненській області на ${fDay.format(d)}: години для кожної підчерги 1.1–6.2.` : 'Графік погодинних відключень світла у Рівному та Рівненській області за підчергами 1.1–6.2.',
-    jsonld: ldJson(crumbsLd([['Головна', '/'], ['Відключення', '/rubryka/vidkliuchennia/'], ['Графік відключень', OUT_URL]])),
+    title: actual ? `Графік відключень світла Рівне ${days[0].date === todayIso ? 'сьогодні, ' : ''}${fDay.format(d)}${days.length > 1 ? ` і ${fDay.format(new Date(`${days[1].date}T12:00:00`))}` : ''} — підчерги 1.1–6.2` : 'Графік відключень світла Рівне — підчерги 1.1–6.2',
+    canonical: OUT_URL, current: 'vidkliuchennia',
+    description: actual ? `Актуальний графік відключень світла у Рівному та Рівненській області на ${days.map((x) => fDay.format(new Date(`${x.date}T12:00:00`))).join(' і ')}: години для кожної підчерги 1.1–6.2 за даними Рівнеобленерго. Оновлюється кожні пів години.` : 'Графік погодинних відключень світла у Рівному та Рівненській області за підчергами 1.1–6.2. Як дізнатися свою підчергу та отримувати графік у Telegram.',
+    jsonld: ldJson({ '@context': 'https://schema.org', '@graph': [
+      { '@type': 'WebPage', '@id': `${SITE}${OUT_URL}#page`, url: `${SITE}${OUT_URL}`, name: 'Графік відключень світла в Рівному та області', inLanguage: 'uk',
+        ...(upd && !isNaN(upd) ? { dateModified: upd.toISOString() } : {}), publisher: { '@id': `${SITE}/#org` } },
+      { '@type': 'FAQPage', mainEntity: FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a.replace(/<[^>]+>/g, '') } })) },
+      ORG,
+      crumbsLd([['Головна', '/'], ['Відключення', '/rubryka/vidkliuchennia/'], ['Графік відключень', OUT_URL]]),
+    ] }),
     body,
   }));
 }
@@ -357,6 +377,8 @@ for (const p of posts) {
   ${p.image ? img(p, 'ph', true) : ''}
   ${p.lead ? `<p class="lead">${esc(p.lead)}</p>` : ''}
   <div class="body">${p.html}</div>
+  ${p.rubric === 'vidkliuchennia' ? `<div class="card send"><p><b>Актуальний графік відключень світла в Рівному</b> — години для кожної підчерги на сьогодні й завтра.</p>
+    <a class="btn" href="${OUT_URL}">Дивитися графік</a></div>` : ''}
   ${cfg.telegramBot ? `<div class="card send"><p><b>Бачили ДТП чи подію в місті?</b> Надішліть фото або відео в наш Telegram-бот.</p>
     <a class="btn" href="${esc(cfg.telegramBot)}" target="_blank" rel="noopener">Надіслати новину</a></div>` : `<div class="card send"><p><b>Новини Рівного першими.</b> Тривоги, ДТП і графіки відключень — у нашому Telegram-каналі.</p>
     <a class="btn" href="${esc(cfg.telegramChannel)}" target="_blank" rel="noopener">Підписатися</a></div>`}
@@ -401,7 +423,11 @@ const staticUrls = ['/', OUT_URL, ...pageUrls('/novyny/', newsPages),
   ...Object.keys(cfg.rubrics).flatMap((k) => pageUrls(`/rubryka/${k}/`, rubricPages[k]))];
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${staticUrls.map((u) => `<url><loc>${SITE}${u}</loc>${posts[0] && !u.includes('page/') ? `<lastmod>${posts[0].date.toISOString()}</lastmod>` : ''}</url>`).join('\n')}
+${staticUrls.map((u) => {
+  const outUpd = u === OUT_URL && outages && outages.updated_at ? new Date(outages.updated_at) : null;
+  const lm = outUpd && !isNaN(outUpd) ? outUpd.toISOString() : (posts[0] && !u.includes('page/') ? posts[0].date.toISOString() : '');
+  return `<url><loc>${SITE}${u}</loc>${lm ? `<lastmod>${lm}</lastmod>` : ''}</url>`;
+}).join('\n')}
 ${posts.map((p) => `<url><loc>${SITE}${p.url}</loc><lastmod>${p.date.toISOString()}</lastmod></url>`).join('\n')}
 </urlset>`);
 

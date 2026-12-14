@@ -130,3 +130,5 @@ main.wrap{padding-top:32px;padding-bottom:48px;display:flex;flex-direction:colum
 .sched th,.sched td{text-align:left;padding:10px 12px;border-bottom:1px solid #e5e2dc;vertical-align:top}
 .sched th{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#6b6b6b}
 .sched .ok{color:#1d7a3a;font-weight:600}
+.faq h3{font-size:17px;margin:18px 0 6px}
+.faq p{margin:0 0 8px}
