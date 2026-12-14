@@ -53,7 +53,9 @@ function inline(s) {
   let h = esc(s);
   h = h.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, u) => {
     const url = safeUrl(u.replace(/&amp;/g, '&'));
-    return url ? `<a href="${esc(url)}" rel="noopener" target="_blank">${t}</a>` : t;
+    if (!url) return t;
+    const internal = (url.startsWith('/') && !url.startsWith('//')) || url.startsWith(SITE + '/');
+    return internal ? `<a href="${esc(url.startsWith(SITE) ? url.slice(SITE.length) || '/' : url)}">${t}</a>` : `<a href="${esc(url)}" rel="noopener" target="_blank">${t}</a>`;
   });
   h = h.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/\*([^*]+)\*/g, '<em>$1</em>');
   return h;
@@ -129,9 +131,8 @@ ${prev ? `<link rel="prev" href="${SITE}${prev}">` : ''}${next ? `<link rel="nex
 <link rel="icon" href="/img/logo-128.png">
 <link rel="apple-touch-icon" href="/img/logo-512.png">
 <link rel="alternate" type="application/rss+xml" title="${esc(cfg.name)}" href="/rss.xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:ital,wght@1,800;1,900&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/inter-Regular.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="/fonts/montserrat-italic.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="/style.css">
 ${jsonld}
 </head>

@@ -1,3 +1,8 @@
+@font-face{font-family:"Inter";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/inter-Regular.woff) format("woff")}
+@font-face{font-family:"Inter";font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/inter-Medium.woff) format("woff")}
+@font-face{font-family:"Inter";font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/inter-SemiBold.woff) format("woff")}
+@font-face{font-family:"Inter";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/inter-Bold.woff) format("woff")}
+@font-face{font-family:"Montserrat";font-style:italic;font-weight:800 900;font-display:swap;src:url(/fonts/montserrat-italic.woff) format("woff")}
 :root{
   --ink:#121212;--muted:#5E5B55;--line:#E2E0DA;--ground:#F4F3EF;--card:#FFFFFF;
   --black:#0B0B0B;--red:#E30613;--red-dark:#B8000F;--red-soft:#FBEDE4;
