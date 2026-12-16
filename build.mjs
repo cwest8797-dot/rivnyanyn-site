@@ -155,6 +155,7 @@ ${body}
     <a href="/novyny/">Усі новини</a>
     <a href="/grafik-vidkliuchen-svitla/">Графік відключень</a>
     <a href="/pohoda/">Погода</a>
+    <a href="/pro-nas/">Про нас</a>
     <a href="/rss.xml">RSS</a>
   </div>
 </div></footer>
@@ -185,6 +186,7 @@ const ORG = {
   logo: { '@type': 'ImageObject', url: `${SITE}/img/logo-512.png`, width: 512, height: 512 },
   sameAs: [cfg.telegramChannel, cfg.threads].filter(Boolean),
   areaServed: { '@type': 'AdministrativeArea', name: 'Рівненська область' },
+  ...(cfg.email ? { email: cfg.email, contactPoint: { '@type': 'ContactPoint', contactType: 'editorial', email: cfg.email, availableLanguage: 'uk' } } : {}),
 };
 const crumbsLd = (items) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList',
   itemListElement: items.map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + url })) });
@@ -597,8 +599,47 @@ write('404.html', layout({
   body: `<main class="wrap"><h1 class="h page-title">Сторінку не знайдено</h1><p><a class="more" href="/">На головну</a></p></main>`,
 }));
 
+
+function aboutPage() {
+  const URL_ = '/pro-nas/';
+  const mail = cfg.email ? `<a href="mailto:${esc(cfg.email)}">${esc(cfg.email)}</a>` : '';
+  const body = `<main class="wrap"><article class="article">
+  <nav class="crumbs" aria-label="Навігація"><a href="/">Головна</a> / Про нас</nav>
+  <h1 class="h page-title">Про видання «${esc(cfg.name)}»</h1>
+  <p class="lead">«${esc(cfg.name)}» — незалежне регіональне онлайн-видання про Рівне та Рівненську область.</p>
+  <div class="body">
+    <p>Ми коротко й без зайвого розповідаємо про те, що важливо мешканцям міста й області: безпеку та повітряні тривоги, ДТП, відключення світла, води й газу, роботу влади, події громад і головні новини України.</p>
+    <h2>Як ми працюємо</h2>
+    <ul>
+      <li>Спираємося на офіційні джерела: Рівненську ОВА, міську раду, поліцію, ДСНС, Рівнеобленерго та інші державні служби.</li>
+      <li>Не публікуємо подробиць, які можуть зашкодити безпеці: місць влучань, роботи ППО, пересування військових.</li>
+      <li>Фото беремо лише з офіційних джерел і завжди підписуємо, або використовуємо власні ілюстрації рубрик.</li>
+      <li>Помітили помилку чи неточність — напишіть нам, ми перевіримо й виправимо.</li>
+    </ul>
+    <h2>Корисне</h2>
+    <ul>
+      <li><a href="/grafik-vidkliuchen-svitla/">Графік відключень світла</a> у Рівному та області${cfg.outagesBot ? ` і <a href="${esc(cfg.outagesBot)}">бот графіків</a> з нагадуваннями` : ''}.</li>
+      <li><a href="/pohoda/">Погода</a> в Рівному та містах області.</li>
+    </ul>
+    <h2>Контакти</h2>
+    <ul>
+      ${mail ? `<li>Пошта редакції: ${mail}</li>` : ''}
+      ${cfg.telegramBot ? `<li>Надіслати новину, фото чи відео: <a href="${esc(cfg.telegramBot)}">Telegram-бот</a></li>` : ''}
+      <li>Telegram-канал: <a href="${esc(cfg.telegramChannel)}" target="_blank" rel="noopener">«${esc(cfg.name)}»</a>${cfg.threads ? `, Threads: <a href="${esc(cfg.threads)}" target="_blank" rel="noopener">@rivnianyn1</a>` : ''}</li>
+    </ul>
+  </div>
+</article></main>`;
+  write('pro-nas/index.html', layout({
+    title: `Про нас — ${cfg.name}, новини Рівного та області`,
+    description: `«${cfg.name}» — незалежне онлайн-видання про Рівне та Рівненську область. Як ми працюємо і як з нами зв'язатися.`,
+    canonical: URL_, current: '', body,
+    jsonld: ldJson({ '@context': 'https://schema.org', '@type': 'AboutPage', url: SITE + URL_, name: `Про ${cfg.name}`, mainEntity: ORG }) + ldJson(crumbsLd([['Головна', '/'], ['Про нас', URL_]])),
+  }));
+}
+
 outagesPage();
 weatherPage();
+aboutPage();
 
 // RSS
 const rssItems = posts.slice(0, 50).map((p) => `<item><title>${esc(p.title)}</title><link>${SITE}${p.url}</link><guid>${SITE}${p.url}</guid><pubDate>${p.date.toUTCString()}</pubDate><category>${esc(cfg.rubrics[p.rubric])}</category><description>${esc(p.lead)}</description></item>`).join('\n');
@@ -619,7 +660,7 @@ for (const [from, to] of Object.entries(redirects)) {
 
 // sitemap
 const pageUrls = (base, n) => Array.from({ length: n }, (_, i) => (i ? `${base}page/${i + 1}/` : base));
-const staticUrls = ['/', OUT_URL, ...(wxCities.length ? [WX_INDEX, ...wxCities.map((c) => c.url)] : []), ...pageUrls('/novyny/', newsPages), 
+const staticUrls = ['/', OUT_URL, '/pro-nas/', ...(wxCities.length ? [WX_INDEX, ...wxCities.map((c) => c.url)] : []), ...pageUrls('/novyny/', newsPages), 
   ...Object.keys(cfg.rubrics).flatMap((k) => pageUrls(`/rubryka/${k}/`, rubricPages[k]))];
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
