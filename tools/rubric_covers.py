@@ -46,6 +46,16 @@ def icon(d, key, cx, cy):
             d.polygon([c(cx - w0, y0), c(cx + w0, y0), c(cx + w1, y1), c(cx - w1, y1)], fill=WHITE)
         d.polygon([c(cx - 160, cy + r), c(cx - 150, cy + r), c(cx - 40, cy - r), c(cx - 44, cy - r)], fill=RED)
         d.polygon([c(cx + 160, cy + r), c(cx + 150, cy + r), c(cx + 40, cy - r), c(cx + 44, cy - r)], fill=RED)
+    elif key == 'kryminal':  # поліцейська мигалка
+        d.rounded_rectangle([*c(cx - 120, cy + 70), *c(cx + 120, cy + 115)], radius=10 * S, fill=(70, 70, 70))
+        d.pieslice([*c(cx - 85, cy - 75), *c(cx + 85, cy + 165)], 180, 360, fill=RED)
+        d.rectangle([*c(cx - 85, cy + 44), *c(cx + 85, cy + 72)], fill=RED)
+        d.ellipse([*c(cx - 45, cy - 30), *c(cx - 10, cy + 5)], fill=(255, 120, 120))
+        for ang in (-150, -120, -90, -60, -30):
+            a = math.radians(ang)
+            x0, y0 = cx + math.cos(a) * 112, cy + 45 + math.sin(a) * 112
+            x1, y1 = cx + math.cos(a) * 160, cy + 45 + math.sin(a) * 160
+            d.line([c(x0, y0), c(x1, y1)], fill=WHITE, width=12 * S)
     elif key == 'vidkliuchennia':  # блискавка
         pts = [(30, -130), (-70, 15), (-5, 15), (-35, 135), (75, -20), (8, -20), (45, -130)]
         d.polygon([c(cx + x, cy + y) for x, y in pts], fill=RED)
@@ -85,6 +95,6 @@ def make(key, name):
     im = im.resize((1200, 675), Image.LANCZOS)
     im.save(os.path.join(OUT, key + '.jpg'), quality=86)
 
-for k, n in [('tryvogy', 'Тривоги'), ('dtp', 'ДТП'), ('vidkliuchennia', 'Відключення'), ('misto', 'Місто'), ('podii', 'Події'), ('ukraina', 'Україна')]:
+for k, n in [('kryminal', 'Кримінал')] if __import__('sys').argv[1:] == ['kryminal'] else [('tryvogy', 'Тривоги'), ('kryminal', 'Кримінал'), ('vidkliuchennia', 'Відключення'), ('misto', 'Місто'), ('podii', 'Події'), ('ukraina', 'Україна')]:
     make(k, n)
 print('ok')

@@ -31,6 +31,8 @@ const write = (rel, content) => {
 const readJson = (rel, fallback) => {
   try { return JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8')); } catch { return fallback; }
 };
+// старі коди рубрик → нові (ДТП увійшла в «Кримінал»)
+const RUBRIC_ALIAS = { dtp: 'kryminal' };
 const safeUrl = (u = '') => (/^(https?:\/\/|\/)/.test(u) ? u : '');
 
 // ---------- front matter + markdown ----------
@@ -85,6 +87,7 @@ for (const file of fs.readdirSync(newsDir).filter((f) => f.endsWith('.md'))) {
   if (!d.title) { warn('немає title'); continue; }
   const date = new Date(d.date);
   if (isNaN(date)) { warn('неправильна date'); continue; }
+  if (RUBRIC_ALIAS[d.rubric]) d.rubric = RUBRIC_ALIAS[d.rubric];
   if (!cfg.rubrics[d.rubric]) { warn(`невідома rubric "${d.rubric}"`); continue; }
   posts.push({
     slug, date, title: d.title, rubric: d.rubric, lead: d.lead || '',
@@ -523,7 +526,7 @@ const newsPages = paginate(posts, '/novyny/', ({ chunk, n, canonical, file, prev
 // рубрики
 const RUBRIC_H1 = {
   tryvogy: 'Тривоги та безпека в Рівному й області',
-  dtp: 'ДТП у Рівному та області',
+  kryminal: 'Кримінал і ДТП у Рівному та області',
   vidkliuchennia: 'Відключення світла, води й газу в Рівному',
   misto: 'Новини Рівного та громад області',
   podii: 'Події, культура й спорт у Рівному',
@@ -531,7 +534,7 @@ const RUBRIC_H1 = {
 };
 const RUBRIC_DESC = {
   tryvogy: 'Повітряні тривоги, наслідки атак і безпека в Рівному та Рівненській області',
-  dtp: 'ДТП і транспортні пригоди в Рівному та Рівненській області',
+  kryminal: 'Кримінальні новини, злочини, робота поліції та ДТП у Рівному й Рівненській області',
   vidkliuchennia: 'Відключення світла, води й газу в Рівному та області, графіки й ремонти',
   misto: 'Життя Рівного та громад області: влада, інфраструктура, соціальні новини',
   podii: 'Події, свята, культура й спорт у Рівному та Рівненській області',
