@@ -471,7 +471,7 @@ function outagesPage() {
 }
 
 const ctaCard = () => `<div class="card half cta">
-  <h2 class="h">Тривоги, ДТП і графіки — першими в Telegram</h2>
+  <h2 class="h">Тривоги, кримінал і графіки — першими в Telegram</h2>
   <p>Підпишіться на канал «${esc(cfg.name)}», щоб дізнаватися про події в місті раніше за всіх.</p>
   <a class="btn btn-light" style="align-self:flex-start" href="${esc(cfg.telegramChannel)}" target="_blank" rel="noopener">Підписатися</a>
 </div>`;
@@ -485,7 +485,9 @@ fs.cpSync(path.join(ROOT, 'public'), OUT, { recursive: true });
   const pool = posts.slice(0, cfg.homepageLimit);
   const hero = pool.find((p) => p.important && p.image) || pool.find((p) => p.image) || pool[0];
   const feed = pool.slice(0, 8);
-  const rest = pool.filter((p) => p !== hero).slice(0, 12);
+  // дві-три додаткові новини під головною, щоб заповнити колонку поруч зі стрічкою
+  const subs = pool.filter((p) => p !== hero && p.image).slice(0, 2);
+  const rest = pool.filter((p) => p !== hero && !subs.includes(p)).slice(0, 12);
   const body = `<main class="wrap">
 ${hero ? `<section class="row">
   <article class="hero">
@@ -493,6 +495,7 @@ ${hero ? `<section class="row">
     <span class="kicker">${esc(cfg.rubrics[hero.rubric])} · ${esc(timeLabel(hero.date))}</span>
     <h1 class="h"><a href="${hero.url}">${esc(hero.title)}</a></h1>
     ${hero.lead ? `<p>${esc(hero.lead)}</p>` : ''}
+    ${subs.length ? `<div class="subs">${subs.map((p) => `<a class="sub" href="${p.url}">${img(p, 'sub-ph')}<span><span class="kicker">${esc(cfg.rubrics[p.rubric])} · ${esc(timeLabel(p.date))}</span><b>${esc(p.title)}</b></span></a>`).join('')}</div>` : ''}
   </article>
   <aside class="card feed" aria-label="Стрічка новин">
     <h2 class="h">Стрічка новин</h2>
@@ -507,7 +510,7 @@ ${rest.length ? `<section style="display:flex;flex-direction:column;gap:20px">
 </section>` : ''}
 </main>`;
   write('index.html', layout({ canonical: '/', current: 'home', body,
-    description: `${cfg.tagline}: тривоги, ДТП, відключення світла, події міста — оперативно щодня.`,
+    description: `${cfg.tagline}: тривоги, кримінал і ДТП, відключення світла, події міста — оперативно щодня.`,
     jsonld: ldJson({ '@context': 'https://schema.org', '@graph': [ORG,
       { '@type': 'WebSite', '@id': `${SITE}/#site`, url: `${SITE}/`, name: cfg.name, inLanguage: 'uk', publisher: { '@id': `${SITE}/#org` } }] }) }));
 }
@@ -582,7 +585,7 @@ for (const p of posts) {
   ${p.rubric === 'vidkliuchennia' ? `<div class="card send"><p><b>Актуальний графік відключень світла в Рівному</b> — години для кожної підчерги на сьогодні й завтра.</p>
     <a class="btn" href="${OUT_URL}">Дивитися графік</a></div>` : ''}
   ${cfg.telegramBot ? `<div class="card send"><p><b>Бачили ДТП чи подію в місті?</b> Надішліть фото або відео в наш Telegram-бот.</p>
-    <a class="btn" href="${esc(cfg.telegramBot)}" target="_blank" rel="noopener">Надіслати новину</a></div>` : `<div class="card send"><p><b>Новини Рівного першими.</b> Тривоги, ДТП і графіки відключень — у нашому Telegram-каналі.</p>
+    <a class="btn" href="${esc(cfg.telegramBot)}" target="_blank" rel="noopener">Надіслати новину</a></div>` : `<div class="card send"><p><b>Новини Рівного першими.</b> Тривоги, кримінал і графіки відключень — у нашому Telegram-каналі.</p>
     <a class="btn" href="${esc(cfg.telegramChannel)}" target="_blank" rel="noopener">Підписатися</a></div>`}
   <div class="share"><span class="small">Поділитися:</span>
     <a class="btn btn-outline" href="https://t.me/share/url?url=${shareUrl}&text=${encodeURIComponent(p.title)}" target="_blank" rel="noopener">Telegram</a>
@@ -592,7 +595,7 @@ for (const p of posts) {
   ${related.length ? `<section class="related"><h2 class="h">Читайте також</h2>${related.map((r) => `<a href="${r.url}">${esc(r.title)}</a>`).join('')}</section>` : ''}
 </article>
 <aside class="side">
-  ${ctaCard().replace('card half cta', 'card stack cta').replace('Тривоги, ДТП і графіки — першими в Telegram', 'Новини Рівного першими')}
+  ${ctaCard().replace('card half cta', 'card stack cta').replace('Тривоги, кримінал і графіки — першими в Telegram', 'Новини Рівного першими')}
   ${posts.length > 1 ? `<div class="card feed"><h2 class="h" style="font-size:18px">Останні новини</h2>
     ${posts.filter((x) => x !== p).slice(0, 5).map((x) => `<a href="${x.url}"><time>${esc(timeLabel(x.date))}</time><span>${esc(x.title)}</span></a>`).join('')}
   </div>` : ''}
