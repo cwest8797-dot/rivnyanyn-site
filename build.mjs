@@ -391,6 +391,14 @@ function outageCard() {
 </div>`;
 }
 
+// блок на сторінці рубрики «Відключення»: веде на сторінку графіка
+function outageRubricCard() {
+  const actual = outages && outages.date && Array.isArray(outages.slots) && outages.date >= dayKey(NOW).split('.').reverse().join('-');
+  const when = actual ? ` на ${esc(fDay.format(new Date(`${outages.date}T12:00:00`)))}` : '';
+  return `<div class="card send" style="margin-bottom:24px"><p><b>Актуальний графік відключень світла в Рівному та області${when}</b> — години для кожної підчерги 1.1–6.2 за даними Рівнеобленерго, оновлюється кожні пів години.</p>
+  <a class="btn" href="${OUT_URL}">Дивитися графік відключень</a>${cfg.outagesBot ? ` <a class="more" href="${esc(cfg.outagesBot)}">Графік і нагадування в Telegram</a>` : ''}</div>`;
+}
+
 // сторінка графіків відключень
 const OUT_URL = '/grafik-vidkliuchen-svitla/';
 function outagesPage() {
@@ -538,7 +546,7 @@ for (const [key, name] of Object.entries(cfg.rubrics)) {
       description: `${RUBRIC_DESC[key] || `${name}: останні новини Рівного та Рівненської області`}${n > 1 ? `, сторінка ${n}` : ''}.`,
       canonical, prev, next, current: key,
       jsonld: ldJson(crumbsLd([['Головна', '/'], [name, `/rubryka/${key}/`]])),
-      body: `<main class="wrap"><h1 class="h page-title">${esc(RUBRIC_H1[key] || name)}</h1>${chunk.length ? `<div class="grid">${chunk.map(tile).join('\n')}</div>` : '<p>У цій рубриці поки немає новин.</p>'}${nav}</main>`,
+      body: `<main class="wrap"><h1 class="h page-title">${esc(RUBRIC_H1[key] || name)}</h1>${key === 'vidkliuchennia' && n === 1 ? outageRubricCard() : ''}${chunk.length ? `<div class="grid">${chunk.map(tile).join('\n')}</div>` : '<p>У цій рубриці поки немає новин.</p>'}${nav}</main>`,
     })));
 }
 
