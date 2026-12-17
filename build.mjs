@@ -158,6 +158,7 @@ ${body}
     <a href="/novyny/">Усі новини</a>
     <a href="/grafik-vidkliuchen-svitla/">Графік відключень</a>
     <a href="/pohoda/">Погода</a>
+    <a href="/hromady/">Громади</a>
     <a href="/pro-nas/">Про нас</a>
     <a href="/rss.xml">RSS</a>
   </div>
@@ -480,6 +481,96 @@ const ctaCard = () => `<div class="card half cta">
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.cpSync(path.join(ROOT, 'public'), OUT, { recursive: true });
 
+
+// ---------- сторінки міст і районів (новини громад) ----------
+const L = '\\p{L}';
+const rx = (s) => new RegExp(`(?<!${L})(?:${s})(?!${L})`, 'u');
+const TOWN_HUBS = [
+  { slug: 'dubno', name: 'Дубно', h1: 'Новини Дубна та Дубенщини', gen: 'Дубна', wx: 'dubno', d: 'dubenskyi-raion', re: `Дубн(?:о|а|і|ом)|Дубенщин${L}*` },
+  { slug: 'sarny', name: 'Сарни', h1: 'Новини Сарн і Сарненщини', gen: 'Сарн', wx: 'sarny', d: 'sarnenskyi-raion', re: `Сарн(?:и|ах|ам|ами)|Сарненськ${L}* громад${L}*|Сарненщин${L}*` },
+  { slug: 'varash', name: 'Вараш', h1: 'Новини Вараша', gen: 'Вараша', wx: 'varash', d: 'varaskyi-raion', re: `Вараш(?:а|і|ем)?|Вараськ${L}* громад${L}*|Кузнецовськ${L}*` },
+  { slug: 'kostopil', name: 'Костопіль', h1: 'Новини Костополя та Костопільщини', gen: 'Костополя', wx: 'kostopil', d: 'rivnenskyi-raion', re: `Костопіль|Костопол${L}*|Костопільськ${L}*|Костопільщин${L}*` },
+  { slug: 'zdolbuniv', name: 'Здолбунів', h1: 'Новини Здолбунова та Здолбунівщини', gen: 'Здолбунова', wx: 'zdolbuniv', d: 'rivnenskyi-raion', re: `Здолбун${L}*` },
+  { slug: 'ostroh', name: 'Острог', h1: 'Новини Острога', gen: 'Острога', wx: 'ostroh', d: 'rivnenskyi-raion', re: `Острог(?:а|ом)?|Острозі|Острозьк${L}*|Острожчин${L}*` },
+  { slug: 'berezne', name: 'Березне', h1: 'Новини Березного та Березнівщини', gen: 'Березного', wx: 'berezne', d: 'rivnenskyi-raion', re: `Березне|Березного|Березному|Березнівськ${L}*|Березнівщин${L}*` },
+  { slug: 'korets', name: 'Корець', h1: 'Новини Корця та Корецької громади', gen: 'Корця', wx: 'korets', d: 'rivnenskyi-raion', re: `Корець|Корц(?:я|і|ем)|Корецьк${L}*` },
+  { slug: 'radyvyliv', name: 'Радивилів', h1: 'Новини Радивилова', gen: 'Радивилова', wx: 'radyvyliv', d: 'dubenskyi-raion', re: `Радивил${L}*` },
+  { slug: 'dubrovytsia', name: 'Дубровиця', h1: 'Новини Дубровиці та Дубровиччини', gen: 'Дубровиці', wx: 'dubrovytsia', d: 'sarnenskyi-raion', re: `Дубровиц${L}*|Дубровиччин${L}*` },
+  { slug: 'rokytne', name: 'Рокитне', h1: 'Новини Рокитного та Рокитнівщини', gen: 'Рокитного', wx: 'rokytne', d: 'sarnenskyi-raion', re: `Рокитн${L}*` },
+  { slug: 'volodymyrets', name: 'Володимирець', h1: 'Новини Володимирця та Володимиреччини', gen: 'Володимирця', wx: 'volodymyrets', d: 'varaskyi-raion', re: `Володимирець|Володимирц(?:я|і|ем)|Володимирецьк${L}*|Володимиреччин${L}*` },
+  { slug: 'zarichne', name: 'Зарічне', h1: 'Новини Зарічного', gen: 'Зарічного', wx: 'zarichne', d: 'varaskyi-raion', re: `Зарічн(?:е|ого|ому)|Зарічненськ${L}*|Зарічненщин${L}*` },
+  { slug: 'hoshcha', name: 'Гоща', h1: 'Новини Гощі та Гощанської громади', gen: 'Гощі', d: 'rivnenskyi-raion', re: `Гощ(?:а|і|у|ею)|Гощанськ${L}*` },
+  { slug: 'klevan', name: 'Клевань', h1: 'Новини Клевані', gen: 'Клевані', d: 'rivnenskyi-raion', re: `Клевань|Клевані|Клеванськ${L}*` },
+];
+const DISTRICT_HUBS = [
+  { slug: 'rivnenskyi-raion', name: 'Рівненський район', h1: 'Новини Рівненського району', gen: 'Рівненського району',
+    re: `Рівненськ${L}* район${L}*|Олександрійськ${L}* громад${L}*|Малий Любаш|Малолюбашанськ${L}*|Мізоч${L}*|Соснов(?:е|ого|ому)|Соснівськ${L}*|Квасилів${L}*|Корнин${L}*|Шпанів${L}*|Бармак${L}*|Великий Житин|Деражн${L}*|Тучин${L}*|Колоденк${L}*|Білокриниц${L}*|Великоомелянськ${L}*|Великомежиріцьк${L}*` },
+  { slug: 'dubenskyi-raion', name: 'Дубенський район', h1: 'Новини Дубенського району', gen: 'Дубенського району',
+    re: `Дубенськ${L}* район${L}*|Млинів(?:і|а)?|Млинівщин${L}*|Демидівк${L}*|Смиг${L}*|Мирогощ${L}*|Вербськ${L}*|Тараканів${L}*|Варкович${L}*|Острожець${L}*|Крупець${L}*|Боремел${L}*` },
+  { slug: 'varaskyi-raion', name: 'Вараський район', h1: 'Новини Вараського району', gen: 'Вараського району',
+    re: `Вараськ${L}* район${L}*|Рафалівк${L}*|Рафалівськ${L}*|Полиц(?:і|ях)|Полицьк${L}*|Каноничі|Каноницьк${L}*|Локниц${L}*|Морочн${L}*` },
+  { slug: 'sarnenskyi-raion', name: 'Сарненський район', h1: 'Новини Сарненського району', gen: 'Сарненського району',
+    re: `Сарненськ${L}* район${L}*|Клесів${L}*|Березов(?:е|ого|ому)|Висоцьк${L}*|Степан(?:ь|і)|Степанськ${L}*|Немович${L}*|Томашгород${L}*|Остк(?:и|ах)|Остківськ${L}*|Вирк(?:а|и|і)|Вирівськ${L}*|Люхч${L}*|Сохис${L}*` },
+];
+for (const h of [...TOWN_HUBS, ...DISTRICT_HUBS]) { h.rx = rx(h.re); h.url = `/novyny/${h.slug}/`; h.items = []; }
+const plain = (s) => String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+for (const p of posts) {
+  p.hubs = [];
+  if (/holovne-za-den/.test(p.slug)) continue; // підсумки дня не відносимо до громад
+  const text = `${p.title} ${p.lead} ${plain(p.html).slice(0, 1500)}`;
+  for (const h of TOWN_HUBS) if (h.rx.test(text)) { h.items.push(p); p.hubs.push(h); }
+  for (const d of DISTRICT_HUBS) {
+    if (d.rx.test(text) || p.hubs.some((t) => t.d === d.slug)) { d.items.push(p); p.hubs.push(d); }
+  }
+}
+const HUB_MIN = 2;
+const liveHubs = [...TOWN_HUBS, ...DISTRICT_HUBS].filter((h) => h.items.length >= HUB_MIN);
+for (const p of posts) p.hubs = p.hubs.filter((h) => liveHubs.includes(h));
+function hubChips(list, label) {
+  const l = list.filter((h) => liveHubs.includes(h));
+  if (!l.length) return '';
+  return `<nav class="hub-chips" aria-label="${esc(label)}"><span class="small">${esc(label)}:</span>${l.map((h) => `<a href="${h.url}">${esc(h.name)}</a>`).join('')}</nav>`;
+}
+const HUBS_INDEX = '/hromady/';
+function hubPages() {
+  const counts = {};
+  for (const h of liveHubs) {
+    const district = DISTRICT_HUBS.find((d) => d.slug === h.d);
+    const towns = TOWN_HUBS.filter((t) => t.d === h.slug);
+    const wx = h.wx ? WX_CITIES.find((c) => c.slug === h.wx) : null;
+    counts[h.slug] = paginate(h.items, h.url, ({ chunk, n, canonical, file, prev, next, nav }) => {
+      const extra = n === 1 ? [
+        towns.length ? hubChips(towns, 'Міста й громади району') : '',
+        district && liveHubs.includes(district) ? hubChips([district], 'Район') : '',
+        wx && wxCities.some((c) => c.slug === wx.slug) ? `<p class="small"><a href="${wx.url}">Погода в ${esc(wx.loc)} на 5 днів →</a></p>` : '',
+      ].join('') : '';
+      write(file, layout({
+        title: `${h.h1} сьогодні${n > 1 ? ` — сторінка ${n}` : ''}`,
+        description: `Останні новини ${h.gen}: події, ДТП, відключення світла й води, рішення влади, життя громад. Оновлюється щодня${n > 1 ? `, сторінка ${n}` : ''}.`,
+        canonical, prev, next, current: 'oblast',
+        jsonld: ldJson(crumbsLd([['Головна', '/'], ['Громади', HUBS_INDEX], [h.name, h.url]])),
+        body: `<main class="wrap"><nav class="crumbs" aria-label="Навігація"><a href="/">Головна</a> / <a href="${HUBS_INDEX}">Громади</a></nav>
+<h1 class="h page-title">${esc(h.h1)}</h1>${extra}<div class="grid">${chunk.map(tile).join('\n')}</div>${nav}</main>`,
+      }));
+    });
+  }
+  const section = (title, list) => {
+    const l = list.filter((h) => liveHubs.includes(h));
+    return l.length ? `<h2>${esc(title)}</h2><ul class="hub-list">${l.map((h) => `<li><a href="${h.url}">${esc(h.h1)}</a> <span class="small">(${h.items.length})</span></li>`).join('')}</ul>` : '';
+  };
+  write(`${HUBS_INDEX.slice(1)}index.html`, layout({
+    title: 'Новини міст, громад і районів Рівненщини',
+    description: 'Новини Дубна, Сарн, Вараша, Костополя, Здолбунова, Острога, Рокитного та інших громад Рівненської області за районами.',
+    canonical: HUBS_INDEX, current: 'oblast',
+    jsonld: ldJson(crumbsLd([['Головна', '/'], ['Громади', HUBS_INDEX]])),
+    body: `<main class="wrap"><article class="article"><nav class="crumbs" aria-label="Навігація"><a href="/">Головна</a> / Громади</nav>
+<h1 class="h page-title">Новини громад Рівненщини</h1>
+<p class="lead">Оберіть район або місто, щоб побачити лише місцеві новини.</p>
+<div class="body">${section('Райони', DISTRICT_HUBS)}${section('Міста й громади', TOWN_HUBS)}<p>Новини Рівного — у рубриці <a href="/rubryka/misto/">«Місто»</a>.</p></div></article></main>`,
+  }));
+  return counts;
+}
+
 // головна: блоки рубрик з останніми новинами
 function rubricBlocks() {
   const blocks = Object.entries(cfg.rubrics).map(([key, name]) => {
@@ -562,7 +653,7 @@ for (const [key, name] of Object.entries(cfg.rubrics)) {
       description: `${RUBRIC_DESC[key] || `${name}: останні новини Рівного та Рівненської області`}${n > 1 ? `, сторінка ${n}` : ''}.`,
       canonical, prev, next, current: key,
       jsonld: ldJson(crumbsLd([['Головна', '/'], [name, `/rubryka/${key}/`]])),
-      body: `<main class="wrap"><h1 class="h page-title">${esc(RUBRIC_H1[key] || name)}</h1>${key === 'vidkliuchennia' && n === 1 ? outageRubricCard() : ''}${chunk.length ? `<div class="grid">${chunk.map(tile).join('\n')}</div>` : '<p>У цій рубриці поки немає новин.</p>'}${nav}</main>`,
+      body: `<main class="wrap"><h1 class="h page-title">${esc(RUBRIC_H1[key] || name)}</h1>${key === 'oblast' && n === 1 ? hubChips([...DISTRICT_HUBS, ...TOWN_HUBS], 'Новини громад') : ''}${key === 'vidkliuchennia' && n === 1 ? outageRubricCard() : ''}${chunk.length ? `<div class="grid">${chunk.map(tile).join('\n')}</div>` : '<p>У цій рубриці поки немає новин.</p>'}${nav}</main>`,
     })));
 }
 
@@ -591,6 +682,7 @@ for (const p of posts) {
   ${p.image ? `<figure class="photo">${img(p, 'ph', true)}${p.imageCredit ? `<figcaption>${esc(p.imageCredit)}</figcaption>` : ''}</figure>` : img(p, 'ph', true)}
   ${p.lead ? `<p class="lead">${esc(p.lead)}</p>` : ''}
   <div class="body">${p.html}</div>
+  ${hubChips(p.hubs || [], 'Більше новин')}
   ${wxLink(p)}
   ${p.rubric === 'vidkliuchennia' ? `<div class="card send"><p><b>Актуальний графік відключень світла в Рівному</b> — години для кожної підчерги на сьогодні й завтра.</p>
     <a class="btn" href="${OUT_URL}">Дивитися графік</a></div>` : ''}
@@ -664,6 +756,7 @@ function aboutPage() {
 outagesPage();
 weatherPage();
 aboutPage();
+const hubCounts = hubPages();
 
 // RSS
 const rssItems = posts.slice(0, 50).map((p) => `<item><title>${esc(p.title)}</title><link>${SITE}${p.url}</link><guid>${SITE}${p.url}</guid><pubDate>${p.date.toUTCString()}</pubDate><category>${esc(cfg.rubrics[p.rubric])}</category><description>${esc(p.lead)}</description></item>`).join('\n');
@@ -684,7 +777,7 @@ for (const [from, to] of Object.entries(redirects)) {
 
 // sitemap
 const pageUrls = (base, n) => Array.from({ length: n }, (_, i) => (i ? `${base}page/${i + 1}/` : base));
-const staticUrls = ['/', OUT_URL, '/pro-nas/', ...(wxCities.length ? [WX_INDEX, ...wxCities.map((c) => c.url)] : []), ...pageUrls('/novyny/', newsPages), 
+const staticUrls = ['/', OUT_URL, '/pro-nas/', HUBS_INDEX, ...liveHubs.flatMap((h) => pageUrls(h.url, hubCounts[h.slug] || 1)), ...(wxCities.length ? [WX_INDEX, ...wxCities.map((c) => c.url)] : []), ...pageUrls('/novyny/', newsPages), 
   ...Object.keys(cfg.rubrics).flatMap((k) => pageUrls(`/rubryka/${k}/`, rubricPages[k]))];
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

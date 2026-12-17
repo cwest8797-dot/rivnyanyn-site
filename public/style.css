@@ -170,3 +170,9 @@ figure.photo figcaption{font-size:13px;color:#6B6B6B;margin-top:6px}
   .rub-block .tile:not(:first-child) img{aspect-ratio:1/1;border-radius:8px}
   .rub-block .tile:not(:first-child) h3{font-size:16px}
 }
+.hub-chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 20px}
+.hub-chips .small{margin-right:4px}
+.hub-chips a{display:inline-block;padding:6px 12px;border-radius:999px;background:#fff;border:1px solid #E3DFD7;color:#2B2925;text-decoration:none;font-size:14px;font-weight:600}
+.hub-chips a:hover{border-color:var(--red,#E30613);color:var(--red,#E30613)}
+.hub-list{columns:2;gap:24px;padding-left:18px}
+@media(max-width:700px){.hub-list{columns:1}}
