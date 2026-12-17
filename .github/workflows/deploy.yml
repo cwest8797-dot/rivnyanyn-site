@@ -24,6 +24,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Кеш WebP
+        uses: actions/cache@v4
+        with:
+          path: public/img/**/*.webp
+          key: webp-${{ github.run_id }}
+          restore-keys: webp-
+      - name: Стиснення фото у WebP
+        run: |
+          command -v cwebp >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq webp) >/dev/null 2>&1 || true
+          bash tools/webp.sh
       - run: node build.mjs
       - uses: actions/upload-pages-artifact@v3
         with:

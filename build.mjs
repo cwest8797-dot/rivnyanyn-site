@@ -158,6 +158,7 @@ ${body}
     <a href="/novyny/">Усі новини</a>
     <a href="/grafik-vidkliuchen-svitla/">Графік відключень</a>
     <a href="/pohoda/">Погода</a>
+    <a href="/dovidnyk/">Довідник</a>
     <a href="/hromady/">Громади</a>
     <a href="/pro-nas/">Про нас</a>
     <a href="/rss.xml">RSS</a>
@@ -177,12 +178,42 @@ function alertStrip() {
 </div></div>`;
 }
 
-// Справжнє фото або фірмова обкладинка рубрики, якщо фото немає.
+// Розміри JPEG (для width/height — щоб сторінка не «стрибала» під час завантаження).
+const sizeCache = new Map();
+function jpegSize(file) {
+  if (sizeCache.has(file)) return sizeCache.get(file);
+  let r = null;
+  try {
+    const b = fs.readFileSync(file);
+    let i = 2;
+    while (i < b.length) {
+      if (b[i] !== 0xFF) { i++; continue; }
+      const m = b[i + 1];
+      if (m >= 0xC0 && m <= 0xCF && ![0xC4, 0xC8, 0xCC].includes(m)) { r = { h: b.readUInt16BE(i + 5), w: b.readUInt16BE(i + 7) }; break; }
+      i += 2 + b.readUInt16BE(i + 2);
+    }
+  } catch (e) { r = null; }
+  sizeCache.set(file, r);
+  return r;
+}
+// Справжнє фото або фірмова обкладинка рубрики, якщо фото немає. WebP-версії робить tools/webp.sh.
 const img = (p, cls = '', eager = false) => {
   const src = p.image || p.cover;
   if (!src) return '';
   const alt = p.image ? (p.imageAlt || p.title) : `${cfg.rubrics[p.rubric]} — ${p.title}`;
-  return `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+  let dims = '';
+  let picture = '';
+  if (src.startsWith('/img/') && src.endsWith('.jpg')) {
+    const file = path.join(ROOT, 'public', src);
+    const sz = jpegSize(file);
+    if (sz) dims = ` width="${sz.w}" height="${sz.h}"`;
+    const base = src.slice(0, -4);
+    if (sz && fs.existsSync(path.join(ROOT, 'public', base + '.webp')) && fs.existsSync(path.join(ROOT, 'public', base + '-480.webp'))) {
+      picture = `<source type="image/webp" srcset="${esc(base)}-480.webp 480w, ${esc(base)}.webp ${sz.w}w" sizes="(max-width: 700px) 100vw, 640px">`;
+    }
+  }
+  const tag = `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}"${dims} ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+  return picture ? `<picture>${picture}${tag}</picture>` : tag;
 };
 const ldJson = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
 const ORG = {
@@ -571,6 +602,141 @@ function hubPages() {
   return counts;
 }
 
+
+// ---------- довідкові сторінки (постійно актуальні, з добіркою свіжих новин) ----------
+const GUIDES = [
+  {
+    url: '/punkty-nezlamnosti-rivne/', short: 'Пункти незламності',
+    title: 'Пункти незламності в Рівному та області: як знайти найближчий',
+    h1: 'Пункти незламності в Рівному та Рівненській області',
+    desc: 'Що є в пунктах незламності, як знайти найближчий у Рівному чи області через Дію, що взяти з собою під час блекауту. Свіжі новини про роботу пунктів.',
+    match: /незламн/i,
+    body: `<p class="lead">Пункт незламності — місце, де під час тривалого відключення світла можна зігрітися, зарядити телефон, скористатися інтернетом і зв’язком та отримати базову допомогу.</p>
+<div class="body">
+<h2>Як знайти найближчий пункт</h2>
+<ol>
+<li>Відкрийте застосунок <b>Дія</b> → <b>Сервіси</b> → <b>Пункти незламності</b>.</li>
+<li>Дозвольте доступ до геолокації — Дія покаже пункти поруч і прокладе маршрут. Можна також знайти пункт вручну на мапі.</li>
+<li><b>Завантажте мапу заздалегідь</b> — тоді вона працюватиме й без інтернету, коли зникне світло і зв’язок.</li>
+</ol>
+<p>Перелік пунктів незламності області також публікує <a href="https://www.rv.gov.ua/" target="_blank" rel="noopener">Рівненська ОВА</a>. За її даними (лютий 2026 року), в області працює близько 450 пунктів незламності. Частина пунктів у Рівному розгортається лише за потреби — під час тривалого блекауту.</p>
+<h2>Що зазвичай є в пункті незламності</h2>
+<ul><li>тепло й місце, де можна перечекати відключення;</li><li>електрика для зарядки телефонів, павербанків, ліхтариків;</li><li>мобільний зв’язок та інтернет;</li><li>питна вода, часто — гарячий чай;</li><li>аптечка й базова допомога.</li></ul>
+<h2>Що взяти з собою</h2>
+<ul><li>телефон, павербанк і зарядні кабелі;</li><li>документи (або їх копії в Дії);</li><li>теплий одяг, воду, ліки, які приймаєте постійно.</li></ul>
+<p>Дізнатися, коли саме вимкнуть світло, можна на сторінці <a href="${OUT_URL}">графіка відключень</a> або в <a href="${esc(cfg.outagesBot || '')}">боті графіків</a> — він нагадає за 30 хвилин до відключення.</p>
+</div>`,
+  },
+  {
+    url: '/ukryttia-rivne/', short: 'Укриття',
+    title: 'Укриття в Рівному: як знайти найближче і що робити під час тривоги',
+    h1: 'Укриття в Рівному: як знайти найближче',
+    desc: 'Як знайти найближче укриття чи сховище в Рівному та області через Дію, що робити під час повітряної тривоги і що взяти з собою.',
+    match: /(?<![\p{L}«])укритт|(?<!водо)сховищ/iu,
+    body: `<p class="lead">Під час повітряної тривоги найбезпечніше — перебувати в укритті. Знайти найближче можна заздалегідь, у кілька кліків.</p>
+<div class="body">
+<h2>Як знайти найближче укриття</h2>
+<ol>
+<li>Відкрийте застосунок <b>Дія</b> і знайдіть сервіс <b>Укриття</b>.</li>
+<li>Дія покаже найближчі укриття, інформацію про них і прокладе маршрут.</li>
+<li>Знайдіть укриття біля дому, роботи й школи дітей <b>до</b> тривоги — під час сирени на пошуки часу немає.</li>
+</ol>
+<p>Адреси укриттів у своєму будинку можна також уточнити в ОСББ чи управителя будинку, а в громадах області — у місцевій раді.</p>
+<h2>Що робити, коли лунає тривога</h2>
+<ul>
+<li>Не ігноруйте сигнал — одразу йдіть до укриття.</li>
+<li>Якщо дістатися укриття неможливо — залишайтеся в приміщенні без вікон або дотримуйтеся «правила двох стін»: між вами і вулицею мають бути щонайменше дві стіни.</li>
+<li>Тримайтеся подалі від вікон і скляних конструкцій.</li>
+<li>Виходьте лише після відбою тривоги.</li>
+<li>Не знімайте й не публікуйте місця влучань та роботу ППО — це допомагає ворогу.</li>
+</ul>
+<h2>Тривожна валіза</h2>
+<ul><li>документи або їх копії, гроші, банківська картка;</li><li>вода, перекус, необхідні ліки й аптечка;</li><li>телефон, павербанк, ліхтарик;</li><li>теплий одяг і плед.</li></ul>
+<p>Актуальні тривоги в Рівному й області — у рубриці <a href="/rubryka/tryvogy/">«Тривоги»</a>.</p>
+</div>`,
+  },
+  {
+    url: '/korysni-telefony-rivne/', short: 'Корисні телефони',
+    title: 'Корисні телефони Рівного: аварійні служби, світло, газ, вода',
+    h1: 'Корисні телефони Рівного',
+    desc: 'Номери аварійних служб у Рівному: поліція, швидка, рятувальники, газова служба, Рівнеобленерго, водоканал, гаряча лінія міської громади.',
+    match: null,
+    body: `<p class="lead">Збережіть ці номери в телефоні заздалегідь — під час відключень світла шукати їх в інтернеті може бути ніде.</p>
+<div class="body">
+<h2>Екстрені служби</h2>
+<table class="sched phones"><tbody>
+<tr><td><a href="tel:112"><b>112</b></a></td><td>Єдиний номер екстреної допомоги (працює навіть без SIM-картки)</td></tr>
+<tr><td><a href="tel:101"><b>101</b></a></td><td>Рятувальники ДСНС — пожежа, надзвичайна ситуація</td></tr>
+<tr><td><a href="tel:102"><b>102</b></a></td><td>Поліція</td></tr>
+<tr><td><a href="tel:103"><b>103</b></a></td><td>Швидка медична допомога</td></tr>
+<tr><td><a href="tel:104"><b>104</b></a></td><td>Аварійна газова служба (запах газу, витік)</td></tr>
+</tbody></table>
+<h2>Комунальні служби Рівного</h2>
+<table class="sched phones"><tbody>
+<tr><td><a href="tel:+380362694555"><b>(0362) 69-45-55</b></a></td><td>Рівнеобленерго, кол-центр — відключення й аварії світла. <a href="${OUT_URL}">Графік відключень</a></td></tr>
+<tr><td><a href="tel:+380362623215"><b>62-32-15</b></a>,<br><a href="tel:+380503754070"><b>050 375 40 70</b></a></td><td>Рівнеоблводоканал, диспетчерська — аварії водопостачання, замовлення підвезення питної води (за повідомленням водоканалу, грудень 2026)</td></tr>
+<tr><td><a href="tel:1553"><b>1553</b></a></td><td>Гаряча лінія Рівненської міської громади — комунальні проблеми, благоустрій, звернення до міської влади</td></tr>
+</tbody></table>
+<p class="small">Номери можуть змінюватися. Помітили неточність — напишіть нам${cfg.email ? `: <a href="mailto:${esc(cfg.email)}">${esc(cfg.email)}</a>` : ''}.</p>
+<h2>Корисне під час відключень</h2>
+<ul>
+<li><a href="${OUT_URL}">Графік відключень світла в Рівному</a> — години для кожної підчерги на сьогодні й завтра.</li>
+<li><a href="/vidkliuchennia-vody-rivne/">Відключення води в Рівному</a> — останні повідомлення водоканалу.</li>
+<li><a href="/punkty-nezlamnosti-rivne/">Пункти незламності</a> — де зігрітися й зарядити телефон.</li>
+<li><a href="/ukryttia-rivne/">Укриття</a> — як знайти найближче.</li>
+</ul>
+</div>`,
+  },
+  {
+    url: '/vidkliuchennia-vody-rivne/', short: 'Відключення води',
+    title: 'Відключення води в Рівному сьогодні: адреси й час',
+    h1: 'Відключення води в Рівному',
+    desc: 'Де і коли не буде води в Рівному: планові ремонти й аварії на водопроводі, адреси будинків, час відновлення. Оновлюється щодня.',
+    match: /без води|відключ\p{L}* вод|водопостачанн|водопровід|водопровод|водоканал|тиск\p{L}* вод/iu,
+    rubrics: ['vidkliuchennia', 'misto'],
+    body: `<p class="lead">Тут зібрані останні повідомлення про планові й аварійні відключення води в Рівному: адреси, час і контакти водоканалу.</p>
+<div class="body">
+<h2>Куди звертатися</h2>
+<ul>
+<li><b>Рівнеоблводоканал, диспетчерська:</b> 62-32-15, 050 375 40 70 — аварії, відсутність води, замовлення підвезення питної води.</li>
+<li><b>Гаряча лінія Рівненської громади:</b> 1553.</li>
+</ul>
+<p>Під час тривалих відключень світла вода може подаватися зі зниженим тиском — особливо на верхніх поверхах. Тримайте вдома запас питної й технічної води.</p>
+<p>Інші номери — на сторінці <a href="/korysni-telefony-rivne/">«Корисні телефони Рівного»</a>.</p>
+</div>`,
+  },
+];
+const GUIDE_INDEX = '/dovidnyk/';
+function guidePages() {
+  for (const g of GUIDES) {
+    const news = g.match ? posts.filter((p) => !/holovne-za-den/.test(p.slug) && (!g.rubrics || g.rubrics.includes(p.rubric)) && g.match.test(`${p.title} ${p.lead}`)).slice(0, 8) : [];
+    const others = GUIDES.filter((x) => x !== g).map((x) => `<a href="${x.url}">${esc(x.short)}</a>`).join('');
+    const body = `<main class="wrap"><article class="article">
+<nav class="crumbs" aria-label="Навігація"><a href="/">Головна</a> / <a href="${GUIDE_INDEX}">Довідник</a></nav>
+<h1 class="h page-title">${esc(g.h1)}</h1>
+${g.body}
+${news.length ? `<h2 class="h section-title" style="margin-top:28px">Останні новини на тему</h2>${listPage(news)}` : ''}
+<p class="small" style="margin-top:20px">Сторінку оновлено: ${esc(fullDate(NOW))}.</p>
+<nav class="hub-chips" aria-label="Довідник"><span class="small">Довідник:</span>${others}<a href="${OUT_URL}">Графік відключень</a><a href="/pohoda/">Погода</a></nav>
+</article></main>`;
+    write(`${g.url.slice(1)}index.html`, layout({ title: g.title, description: g.desc, canonical: g.url, current: '', body,
+      jsonld: ldJson({ '@context': 'https://schema.org', '@type': 'WebPage', name: g.h1, url: SITE + g.url, dateModified: NOW.toISOString(), publisher: { '@id': `${SITE}/#org` } }) + ldJson(crumbsLd([['Головна', '/'], ['Довідник', GUIDE_INDEX], [g.short, g.url]])) }));
+  }
+  write(`${GUIDE_INDEX.slice(1)}index.html`, layout({
+    title: 'Довідник рівнянина: світло, вода, укриття, корисні телефони',
+    description: 'Корисне для мешканців Рівного та області: графік відключень світла, відключення води, пункти незламності, укриття, аварійні телефони, погода, новини громад.',
+    canonical: GUIDE_INDEX, current: '',
+    jsonld: ldJson(crumbsLd([['Головна', '/'], ['Довідник', GUIDE_INDEX]])),
+    body: `<main class="wrap"><article class="article"><nav class="crumbs" aria-label="Навігація"><a href="/">Головна</a> / Довідник</nav>
+<h1 class="h page-title">Довідник рівнянина</h1><div class="body"><ul>
+<li><a href="${OUT_URL}">Графік відключень світла в Рівному та області</a></li>
+${GUIDES.map((g) => `<li><a href="${g.url}">${esc(g.h1)}</a></li>`).join('')}
+<li><a href="/pohoda/">Погода в Рівному та містах області</a></li>
+<li><a href="${HUBS_INDEX}">Новини громад і районів Рівненщини</a></li>
+</ul></div></article></main>`,
+  }));
+}
+
 // головна: блоки рубрик з останніми новинами
 function rubricBlocks() {
   const blocks = Object.entries(cfg.rubrics).map(([key, name]) => {
@@ -757,6 +923,7 @@ outagesPage();
 weatherPage();
 aboutPage();
 const hubCounts = hubPages();
+guidePages();
 
 // RSS
 const rssItems = posts.slice(0, 50).map((p) => `<item><title>${esc(p.title)}</title><link>${SITE}${p.url}</link><guid>${SITE}${p.url}</guid><pubDate>${p.date.toUTCString()}</pubDate><category>${esc(cfg.rubrics[p.rubric])}</category><description>${esc(p.lead)}</description></item>`).join('\n');
@@ -777,7 +944,7 @@ for (const [from, to] of Object.entries(redirects)) {
 
 // sitemap
 const pageUrls = (base, n) => Array.from({ length: n }, (_, i) => (i ? `${base}page/${i + 1}/` : base));
-const staticUrls = ['/', OUT_URL, '/pro-nas/', HUBS_INDEX, ...liveHubs.flatMap((h) => pageUrls(h.url, hubCounts[h.slug] || 1)), ...(wxCities.length ? [WX_INDEX, ...wxCities.map((c) => c.url)] : []), ...pageUrls('/novyny/', newsPages), 
+const staticUrls = ['/', OUT_URL, '/pro-nas/', GUIDE_INDEX, ...GUIDES.map((g) => g.url), HUBS_INDEX, ...liveHubs.flatMap((h) => pageUrls(h.url, hubCounts[h.slug] || 1)), ...(wxCities.length ? [WX_INDEX, ...wxCities.map((c) => c.url)] : []), ...pageUrls('/novyny/', newsPages), 
   ...Object.keys(cfg.rubrics).flatMap((k) => pageUrls(`/rubryka/${k}/`, rubricPages[k]))];
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
