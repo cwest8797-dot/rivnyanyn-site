@@ -78,6 +78,15 @@ def icon(d, key, cx, cy):
                 x0 = cx - 100 + col * 42; y0 = cy - 20 + row * 44
                 fill = RED if (row, col) == (1, 3) else (210, 210, 210)
                 d.rounded_rectangle([*c(x0, y0), *c(x0 + 30, y0 + 30)], radius=5 * S, fill=fill)
+    elif key == 'oblast':  # пагорби й мітка на мапі
+        d.pieslice([*c(cx - 260, cy + 40), *c(cx + 20, cy + 260)], 180, 360, fill=(45, 45, 45))
+        d.pieslice([*c(cx - 40, cy + 20), *c(cx + 260, cy + 280)], 180, 360, fill=(60, 60, 60))
+        for tx in (-170, -120, 150, 195):  # ялинки
+            ty = cy + 60 if tx < 0 else cy + 70
+            d.polygon([c(cx + tx, ty - 55), c(cx + tx + 22, ty), c(cx + tx - 22, ty)], fill=(80, 80, 80))
+        d.ellipse([*c(cx - 62, cy - 120), *c(cx + 62, cy + 4)], fill=RED)
+        d.polygon([c(cx - 52, cy - 25), c(cx + 52, cy - 25), c(cx, cy + 95)], fill=RED)
+        d.ellipse([*c(cx - 25, cy - 83), *c(cx + 25, cy - 33)], fill=WHITE)
     elif key == 'ukraina':  # прапор
         d.rounded_rectangle([*c(cx - 150, cy - 100), *c(cx + 150, cy)], radius=0, fill=(0, 87, 183))
         d.rounded_rectangle([*c(cx - 150, cy), *c(cx + 150, cy + 100)], radius=0, fill=(255, 215, 0))
@@ -95,6 +104,8 @@ def make(key, name):
     im = im.resize((1200, 675), Image.LANCZOS)
     im.save(os.path.join(OUT, key + '.jpg'), quality=86)
 
-for k, n in [('kryminal', 'Кримінал')] if __import__('sys').argv[1:] == ['kryminal'] else [('tryvogy', 'Тривоги'), ('kryminal', 'Кримінал'), ('vidkliuchennia', 'Відключення'), ('misto', 'Місто'), ('podii', 'Події'), ('ukraina', 'Україна')]:
+ALL = [('tryvogy', 'Тривоги'), ('kryminal', 'Кримінал'), ('vidkliuchennia', 'Відключення'), ('misto', 'Місто'), ('oblast', 'Область'), ('podii', 'Події'), ('ukraina', 'Україна')]
+only = __import__('sys').argv[1:]
+for k, n in [x for x in ALL if not only or x[0] in only]:
     make(k, n)
 print('ok')

@@ -480,6 +480,18 @@ const ctaCard = () => `<div class="card half cta">
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.cpSync(path.join(ROOT, 'public'), OUT, { recursive: true });
 
+// головна: блоки рубрик з останніми новинами
+function rubricBlocks() {
+  const blocks = Object.entries(cfg.rubrics).map(([key, name]) => {
+    const items = posts.filter((p) => p.rubric === key).slice(0, 4);
+    if (!items.length) return '';
+    return `<section class="rub-block" aria-labelledby="rb-${key}">
+  <div class="rub-head"><h2 class="h section-title" id="rb-${key}"><a href="/rubryka/${key}/">${esc(name)}</a></h2><a class="more" href="/rubryka/${key}/">Усі новини рубрики →</a></div>
+  <div class="grid">${items.map(tile).join('\n')}</div>
+</section>`;
+  }).join('\n');
+  return blocks;
+}
 // головна
 {
   const pool = posts.slice(0, cfg.homepageLimit);
@@ -487,7 +499,6 @@ fs.cpSync(path.join(ROOT, 'public'), OUT, { recursive: true });
   const feed = pool.slice(0, 8);
   // дві-три додаткові новини під головною, щоб заповнити колонку поруч зі стрічкою
   const subs = pool.filter((p) => p !== hero && p.image).slice(0, 2);
-  const rest = pool.filter((p) => p !== hero && !subs.includes(p)).slice(0, 12);
   const body = `<main class="wrap">
 ${hero ? `<section class="row">
   <article class="hero">
@@ -504,10 +515,7 @@ ${hero ? `<section class="row">
   </aside>
 </section>` : '<p>Новин поки немає.</p>'}
 <section class="row">${outageCard()}${weatherCard()}${ctaCard()}</section>
-${rest.length ? `<section style="display:flex;flex-direction:column;gap:20px">
-  <h2 class="h section-title">Головне</h2>
-  <div class="grid">${rest.map(tile).join('\n')}</div>
-</section>` : ''}
+${rubricBlocks()}
 </main>`;
   write('index.html', layout({ canonical: '/', current: 'home', body,
     description: `${cfg.tagline}: тривоги, кримінал і ДТП, відключення світла, події міста — оперативно щодня.`,
@@ -531,16 +539,18 @@ const RUBRIC_H1 = {
   tryvogy: 'Тривоги та безпека в Рівному й області',
   kryminal: 'Кримінал і ДТП у Рівному та області',
   vidkliuchennia: 'Відключення світла, води й газу в Рівному',
-  misto: 'Новини Рівного та громад області',
-  podii: 'Події, культура й спорт у Рівному',
+  misto: 'Новини Рівного',
+  oblast: 'Новини Рівненської області',
+  podii: 'Події в Рівному та області',
   ukraina: 'Новини України',
 };
 const RUBRIC_DESC = {
   tryvogy: 'Повітряні тривоги, наслідки атак і безпека в Рівному та Рівненській області',
   kryminal: 'Кримінальні новини, злочини, робота поліції та ДТП у Рівному й Рівненській області',
   vidkliuchennia: 'Відключення світла, води й газу в Рівному та області, графіки й ремонти',
-  misto: 'Життя Рівного та громад області: влада, інфраструктура, соціальні новини',
-  podii: 'Події, свята, культура й спорт у Рівному та Рівненській області',
+  misto: 'Життя Рівного: міська влада, транспорт, комунальні служби, соціальні новини',
+  oblast: 'Новини громад Рівненської області: Дубно, Сарни, Вараш, Костопіль, Здолбунів, Острог та інші',
+  podii: 'Події, свята та заходи в Рівному й Рівненській області',
   ukraina: 'Головні новини України, важливі для мешканців Рівненщини',
 };
 const rubricPages = {};
