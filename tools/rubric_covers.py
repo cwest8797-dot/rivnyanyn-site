@@ -78,6 +78,16 @@ def icon(d, key, cx, cy):
                 x0 = cx - 100 + col * 42; y0 = cy - 20 + row * 44
                 fill = RED if (row, col) == (1, 3) else (210, 210, 210)
                 d.rounded_rectangle([*c(x0, y0), *c(x0 + 30, y0 + 30)], radius=5 * S, fill=fill)
+    elif key == 'sport':  # м'яч і кубок
+        d.ellipse([*c(cx - 150, cy - 110), *c(cx + 30, cy + 70)], fill=WHITE)
+        d.ellipse([*c(cx - 150, cy - 110), *c(cx + 30, cy + 70)], outline=(40, 40, 40), width=6)
+        d.polygon([c(cx - 60, cy - 55), c(cx - 25, cy - 30), c(cx - 38, cy + 10), c(cx - 82, cy + 10), c(cx - 95, cy - 30)], fill=(40, 40, 40))
+        for a, b2 in [((cx - 60, cy - 55), (cx - 60, cy - 108)), ((cx - 25, cy - 30), (cx + 25, cy - 45)), ((cx - 38, cy + 10), (cx - 8, cy + 55)), ((cx - 82, cy + 10), (cx - 112, cy + 55)), ((cx - 95, cy - 30), (cx - 145, cy - 45))]:
+            d.line([c(*a), c(*b2)], fill=(40, 40, 40), width=6)
+        d.rectangle([*c(cx + 95, cy - 100), *c(cx + 205, cy - 20)], fill=RED)
+        d.pieslice([*c(cx + 95, cy - 80), *c(cx + 205, cy + 10)], 0, 180, fill=RED)
+        d.rectangle([*c(cx + 140, cy + 5), *c(cx + 160, cy + 45)], fill=RED)
+        d.rectangle([*c(cx + 115, cy + 45), *c(cx + 185, cy + 65)], fill=RED)
     elif key == 'oblast':  # пагорби й мітка на мапі
         d.pieslice([*c(cx - 260, cy + 40), *c(cx + 20, cy + 260)], 180, 360, fill=(45, 45, 45))
         d.pieslice([*c(cx - 40, cy + 20), *c(cx + 260, cy + 280)], 180, 360, fill=(60, 60, 60))
@@ -104,7 +114,7 @@ def make(key, name):
     im = im.resize((1200, 675), Image.LANCZOS)
     im.save(os.path.join(OUT, key + '.jpg'), quality=86)
 
-ALL = [('tryvogy', 'Тривоги'), ('kryminal', 'Кримінал'), ('vidkliuchennia', 'Відключення'), ('misto', 'Місто'), ('oblast', 'Область'), ('podii', 'Події'), ('ukraina', 'Україна')]
+ALL = [('tryvogy', 'Тривоги'), ('kryminal', 'Кримінал'), ('vidkliuchennia', 'Відключення'), ('misto', 'Місто'), ('oblast', 'Область'), ('podii', 'Події'), ('sport', 'Спорт'), ('ukraina', 'Україна')]
 only = __import__('sys').argv[1:]
 for k, n in [x for x in ALL if not only or x[0] in only]:
     make(k, n)

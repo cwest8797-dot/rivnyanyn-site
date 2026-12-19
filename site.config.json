@@ -10,13 +10,12 @@
   "homepageLimit": 30,
   "rubricLimit": 100,
   "rubrics": {
-    "tryvogy": "Тривоги",
-    "kryminal": "Кримінал",
-    "vidkliuchennia": "Відключення",
     "misto": "Місто",
     "oblast": "Область",
-    "podii": "Події",
-    "ukraina": "Україна"
+    "ukraina": "Україна та світ",
+    "tryvogy": "Тривоги та відключення",
+    "kryminal": "Кримінал",
+    "sport": "Спорт"
   },
   "gtm": "GTM-PXKW82G3",
   "threads": "https://www.threads.com/@rivnianyn1",

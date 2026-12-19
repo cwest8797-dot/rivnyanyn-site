@@ -460,7 +460,7 @@ function outagesPage() {
   const table = days.map((day) => `<h2 class="h" style="font-size:22px;margin-top:20px">${esc(label(day.date))}</h2>${day.note ? `<p class="small">${esc(day.note)}</p>` : ''}${tableFor(day)}`).join('');
   const d = actual ? new Date(`${days[0].date}T12:00:00`) : null;
   const outagesNote = '';
-  const related = posts.filter((p) => p.rubric === 'vidkliuchennia').slice(0, 8);
+  const related = posts.filter((p) => p.rubric === 'tryvogy' && ENERGY_RE.test(`${p.title} ${p.lead}`)).slice(0, 8);
   const bot = cfg.outagesBot ? `<div class="card send"><p><b>Графік вашої підчерги — в Telegram.</b> Бот надішле години відключень для вашої підчерги на сьогодні й завтра та нагадає за 30 хвилин до вимкнення.</p>
     <a class="btn" href="${esc(cfg.outagesBot)}" target="_blank" rel="noopener">Підключити бота</a></div>` : '';
   const upd = outages && outages.updated_at ? new Date(outages.updated_at) : null;
@@ -479,7 +479,7 @@ function outagesPage() {
   ];
   const faqHtml = `<section class="body faq"><h2>Питання та відповіді</h2>${FAQ.map(([q, a]) => `<h3>${esc(q)}</h3><p>${a}</p>`).join('')}</section>`;
   const body = `<main class="wrap"><article class="article">
-  <nav class="crumbs" aria-label="Навігація"><a href="/">Головна</a> / <a href="/rubryka/vidkliuchennia/">Відключення</a></nav>
+  <nav class="crumbs" aria-label="Навігація"><a href="/">Головна</a> / <a href="/rubryka/tryvogy/">Тривоги та відключення</a></nav>
   <h1 class="h page-title">Графік відключень світла в Рівному та області на сьогодні й завтра</h1>
   ${updLabel ? `<p class="small">${esc(updLabel)} · за даними Рівнеобленерго</p>` : ''}
   ${actual ? `<p class="lead">Графіки погодинних відключень за даними Рівнеобленерго${days.length > 1 ? ' на сьогодні та завтра' : ''}. Графіки можуть змінюватися протягом доби.</p>${table}<p class="small">⚠️ Фактичний час вимкнення й увімкнення може відрізнятися від графіка — за даними Рівнеобленерго, до 1 години в бік збільшення через перемикання черг. Джерело: <a href="https://www.roe.vsei.ua/disconnections" target="_blank" rel="noopener">сайт Рівнеобленерго</a>.</p>` : '<p class="lead">Наразі графіки погодинних відключень на Рівненщині не застосовуються. Щойно Рівнеобленерго оголосить нові графіки, вони з’являться на цій сторінці.</p>'}
@@ -489,14 +489,14 @@ function outagesPage() {
 </article></main>`;
   write('grafik-vidkliuchen-svitla/index.html', layout({
     title: actual ? `Графік відключень світла Рівне ${days[0].date === todayIso ? 'сьогодні, ' : ''}${fDay.format(d)}${days.length > 1 ? ` і ${fDay.format(new Date(`${days[1].date}T12:00:00`))}` : ''} — підчерги 1.1–6.2` : 'Графік відключень світла Рівне — підчерги 1.1–6.2',
-    canonical: OUT_URL, current: 'vidkliuchennia',
+    canonical: OUT_URL, current: 'tryvogy',
     description: actual ? `Актуальний графік відключень світла у Рівному та Рівненській області на ${days.map((x) => fDay.format(new Date(`${x.date}T12:00:00`))).join(' і ')}: години для кожної підчерги 1.1–6.2 за даними Рівнеобленерго. Оновлюється кожні пів години.` : 'Графік погодинних відключень світла у Рівному та Рівненській області за підчергами 1.1–6.2. Як дізнатися свою підчергу та отримувати графік у Telegram.',
     jsonld: ldJson({ '@context': 'https://schema.org', '@graph': [
       { '@type': 'WebPage', '@id': `${SITE}${OUT_URL}#page`, url: `${SITE}${OUT_URL}`, name: 'Графік відключень світла в Рівному та області', inLanguage: 'uk',
         ...(upd && !isNaN(upd) ? { dateModified: upd.toISOString() } : {}), publisher: { '@id': `${SITE}/#org` } },
       { '@type': 'FAQPage', mainEntity: FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a.replace(/<[^>]+>/g, '') } })) },
       ORG,
-      crumbsLd([['Головна', '/'], ['Відключення', '/rubryka/vidkliuchennia/'], ['Графік відключень', OUT_URL]]),
+      crumbsLd([['Головна', '/'], ['Тривоги та відключення', '/rubryka/tryvogy/'], ['Графік відключень', OUT_URL]]),
     ] }),
     body,
   }));
@@ -652,7 +652,7 @@ const GUIDES = [
 </ul>
 <h2>Тривожна валіза</h2>
 <ul><li>документи або їх копії, гроші, банківська картка;</li><li>вода, перекус, необхідні ліки й аптечка;</li><li>телефон, павербанк, ліхтарик;</li><li>теплий одяг і плед.</li></ul>
-<p>Актуальні тривоги в Рівному й області — у рубриці <a href="/rubryka/tryvogy/">«Тривоги»</a>.</p>
+<p>Актуальні тривоги в Рівному й області — у рубриці <a href="/rubryka/tryvogy/">«Тривоги та відключення»</a>.</p>
 </div>`,
   },
   {
@@ -693,7 +693,7 @@ const GUIDES = [
     h1: 'Відключення води в Рівному',
     desc: 'Де і коли не буде води в Рівному: планові ремонти й аварії на водопроводі, адреси будинків, час відновлення. Оновлюється щодня.',
     match: /без води|відключ\p{L}* вод|водопостачанн|водопровід|водопровод|водоканал|тиск\p{L}* вод/iu,
-    rubrics: ['vidkliuchennia', 'misto'],
+    rubrics: ['tryvogy', 'misto', 'oblast'],
     body: `<p class="lead">Тут зібрані останні повідомлення про планові й аварійні відключення води в Рівному: адреси, час і контакти водоканалу.</p>
 <div class="body">
 <h2>Куди звертатися</h2>
@@ -793,23 +793,22 @@ const newsPages = paginate(posts, '/novyny/', ({ chunk, n, canonical, file, prev
 
 // рубрики
 const RUBRIC_H1 = {
-  tryvogy: 'Тривоги та безпека в Рівному й області',
-  kryminal: 'Кримінал і ДТП у Рівному та області',
-  vidkliuchennia: 'Відключення світла, води й газу в Рівному',
   misto: 'Новини Рівного',
   oblast: 'Новини Рівненської області',
-  podii: 'Події в Рівному та області',
-  ukraina: 'Новини України',
+  ukraina: 'Новини України та світу',
+  tryvogy: 'Тривоги та відключення в Рівному й області',
+  kryminal: 'Кримінал і ДТП у Рівному та області',
+  sport: 'Спорт Рівного та Рівненщини',
 };
 const RUBRIC_DESC = {
-  tryvogy: 'Повітряні тривоги, наслідки атак і безпека в Рівному та Рівненській області',
-  kryminal: 'Кримінальні новини, злочини, робота поліції та ДТП у Рівному й Рівненській області',
-  vidkliuchennia: 'Відключення світла, води й газу в Рівному та області, графіки й ремонти',
   misto: 'Життя Рівного: міська влада, транспорт, комунальні служби, соціальні новини',
   oblast: 'Новини громад Рівненської області: Дубно, Сарни, Вараш, Костопіль, Здолбунів, Острог та інші',
-  podii: 'Події, свята та заходи в Рівному й Рівненській області',
-  ukraina: 'Головні новини України, важливі для мешканців Рівненщини',
+  ukraina: 'Головні новини України та світу, важливі для мешканців Рівненщини',
+  tryvogy: 'Повітряні тривоги, наслідки атак, відключення світла, води й газу та графіки в Рівному й Рівненській області',
+  kryminal: 'Кримінальні новини, злочини, робота поліції та ДТП у Рівному й Рівненській області',
+  sport: 'Спортивні новини Рівного та області: футбол, баскетбол, бокс, змагання, перемоги рівненських спортсменів',
 };
+const ENERGY_RE = /світл|електр|графік\p{L}* відключ|відключ\p{L}* (світла|електро)|підчерг|енерг/iu;
 const rubricPages = {};
 for (const [key, name] of Object.entries(cfg.rubrics)) {
   const items = posts.filter((p) => p.rubric === key);
@@ -819,7 +818,7 @@ for (const [key, name] of Object.entries(cfg.rubrics)) {
       description: `${RUBRIC_DESC[key] || `${name}: останні новини Рівного та Рівненської області`}${n > 1 ? `, сторінка ${n}` : ''}.`,
       canonical, prev, next, current: key,
       jsonld: ldJson(crumbsLd([['Головна', '/'], [name, `/rubryka/${key}/`]])),
-      body: `<main class="wrap"><h1 class="h page-title">${esc(RUBRIC_H1[key] || name)}</h1>${key === 'oblast' && n === 1 ? hubChips([...DISTRICT_HUBS, ...TOWN_HUBS], 'Новини громад') : ''}${key === 'vidkliuchennia' && n === 1 ? outageRubricCard() : ''}${chunk.length ? `<div class="grid">${chunk.map(tile).join('\n')}</div>` : '<p>У цій рубриці поки немає новин.</p>'}${nav}</main>`,
+      body: `<main class="wrap"><h1 class="h page-title">${esc(RUBRIC_H1[key] || name)}</h1>${key === 'oblast' && n === 1 ? hubChips([...DISTRICT_HUBS, ...TOWN_HUBS], 'Новини громад') : ''}${key === 'tryvogy' && n === 1 ? outageRubricCard() : ''}${chunk.length ? `<div class="grid">${chunk.map(tile).join('\n')}</div>` : '<p>У цій рубриці поки немає новин.</p>'}${nav}</main>`,
     })));
 }
 
@@ -850,7 +849,7 @@ for (const p of posts) {
   <div class="body">${p.html}</div>
   ${hubChips(p.hubs || [], 'Більше новин')}
   ${wxLink(p)}
-  ${p.rubric === 'vidkliuchennia' ? `<div class="card send"><p><b>Актуальний графік відключень світла в Рівному</b> — години для кожної підчерги на сьогодні й завтра.</p>
+  ${p.rubric === 'tryvogy' && ENERGY_RE.test(`${p.title} ${p.lead}`) ? `<div class="card send"><p><b>Актуальний графік відключень світла в Рівному</b> — години для кожної підчерги на сьогодні й завтра.</p>
     <a class="btn" href="${OUT_URL}">Дивитися графік</a></div>` : ''}
   ${cfg.telegramBot ? `<div class="card send"><p><b>Бачили ДТП чи подію в місті?</b> Надішліть фото або відео в наш Telegram-бот.</p>
     <a class="btn" href="${esc(cfg.telegramBot)}" target="_blank" rel="noopener">Надіслати новину</a></div>` : `<div class="card send"><p><b>Новини Рівного першими.</b> Тривоги, кримінал і графіки відключень — у нашому Telegram-каналі.</p>
